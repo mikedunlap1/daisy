@@ -1,16 +1,16 @@
 import { DAISIES } from "../config/daisies.js";
 import { PARKS } from "../config/parks.js";
 import { GAME } from "../config/game.js";
-import { TerrainSystem } from "../systems/TerrainSystem.js?v=dev4";
-import { InputSystem } from "../systems/InputSystem.js?v=dev4";
-import { ParallaxSystem } from "../systems/ParallaxSystem.js?v=dev4";
-import { BallPhysicsSystem } from "../systems/BallPhysicsSystem.js?v=dev4";
-import { DaisyController } from "../systems/DaisyController.js?v=dev4";
-import { ThrowSystem } from "../systems/ThrowSystem.js?v=dev4";
-import { CameraSystem } from "../systems/CameraSystem.js?v=dev4";
+import { TerrainSystem } from "../systems/TerrainSystem.js?v=dev5";
+import { InputSystem } from "../systems/InputSystem.js?v=dev5";
+import { ParallaxSystem } from "../systems/ParallaxSystem.js?v=dev5";
+import { BallPhysicsSystem } from "../systems/BallPhysicsSystem.js?v=dev5";
+import { DaisyController } from "../systems/DaisyController.js?v=dev5";
+import { ThrowSystem } from "../systems/ThrowSystem.js?v=dev5";
+import { CameraSystem } from "../systems/CameraSystem.js?v=dev5";
 import { ScoreSystem } from "../systems/ScoreSystem.js";
 import { submitScore } from "../data/api.js";
-import { audioSystem } from "../systems/AudioSystem.js";
+import { audioSystem } from "../systems/AudioSystem.js?v=dev5";
 
 export class PlayScene extends Phaser.Scene {
   constructor() {
@@ -49,8 +49,7 @@ export class PlayScene extends Phaser.Scene {
     document.querySelector("#hud-player").textContent = this.dataFromMenu.player?.name || "Anonymous";
     this.setupPauseControls();
     document.querySelector('#pounce-toggle').classList.add('is-active');
-    document.querySelector('#control-hint').classList.add('is-active');
-    this.time.delayedCall(6500, () => document.querySelector('#control-hint').classList.remove('is-active'));
+    document.querySelector('#app-shell').classList.add('is-playing');
     audioSystem.play("gameplay");
     this.updateHud();
   }
@@ -120,7 +119,7 @@ export class PlayScene extends Phaser.Scene {
 
   cleanupPauseControls() {
     document.querySelector('#pounce-toggle').classList.remove('is-active');
-    document.querySelector('#control-hint').classList.remove('is-active');
+    document.querySelector('#app-shell').classList.remove('is-playing');
     window.removeEventListener("keydown", this.onPauseKey);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     if (this.pauseButton) {
@@ -209,6 +208,7 @@ export class PlayScene extends Phaser.Scene {
       player: this.dataFromMenu.player,
       daisyId: this.variant.id,
       parkId: this.park.id,
+      controlMode: this.dataFromMenu.controlMode || "touch",
       score: this.scoreSystem.score,
       catches: this.scoreSystem.catches,
       airCatches: this.scoreSystem.airCatches,

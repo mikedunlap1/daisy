@@ -27,3 +27,5 @@
 - One balanced Daisy on the start screen for now. Retain variant data for future modes.
 
 - Terrain geometry lives in js/config/backyardTerrain.js, in original source-art coordinates. Use shared terrain queries for Daisy movement, ball bounces and throw landing targets. Respect the grass edge and object footprints; keep source-art foreground masks depth-sorted at their ground contact points. Append ?terrain=1 to show development geometry.
+
+- Teach controls and verify tilt sensor access before starting. During play, use a compact upright HUD, top-corner pause/mute, a single tennis-ball pounce button, and a floating joystick only while dragging. Avoid recurring text instructions over the field; keep touch fallback available in tilt mode.

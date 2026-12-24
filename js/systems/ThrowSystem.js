@@ -36,7 +36,7 @@ export class ThrowSystem {
     const side=d.sprite.x-view.left>view.right-d.sprite.x?"left":"right";
     this.pending={side,at:now+cfg.windupMs,seed:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1]};this.placeLauncher(this.plan(level,side,this.pending.seed));
     this.launcher?.classList.remove("swing");this.launcher?.classList.add("ready");
-    if(this.callout){this.callout.textContent="CHASE THE LANDING RING";this.callout.classList.add("is-active");}
+    // The launcher windup and landing ring are the cues; no recurring instruction text.
   }
   plan(level,side,seed=[0,0,0]){
     const d=this.scene.daisy, camera=this.scene.cameraSystem, view=camera.safeView(48);

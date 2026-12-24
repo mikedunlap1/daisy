@@ -1,4 +1,5 @@
 import { GAME } from "../config/game.js";
+import { readSample, orientationAngle } from "./MotionCalibration.js";
 
 export class InputSystem {
   constructor() {
@@ -18,13 +19,13 @@ export class InputSystem {
 
   attach(scene) {
     this.scene = scene;
-    this.motion = {enabled:false,neutral:null,x:0,y:0,last:0,started:0,source:null,lastOrientation:0,requesting:false};
+    const useTilt=scene.dataFromMenu?.controlMode==="tilt", calibration=scene.dataFromMenu?.calibration;
+    this.motion = {enabled:useTilt,neutral:calibration||null,x:0,y:0,last:0,started:performance.now(),source:calibration?.source||null,lastOrientation:0};
     this.motionButton=document.querySelector('#motion-toggle');
-    this.onMotionClick=()=>this.toggleMotion();
-    this.motionButton?.addEventListener('click',this.onMotionClick);
-    this.motionButton?.classList.toggle('is-active',Boolean(window.DeviceOrientationEvent||window.DeviceMotionEvent)&&window.matchMedia('(pointer: coarse)').matches);
+    this.motionButton?.classList.toggle('is-active',useTilt);
     this.onOrientation=(e)=>this.readMotion(e);
     this.onDeviceMotion=(e)=>this.readGravity(e);
+    if(useTilt){window.addEventListener("deviceorientation",this.onOrientation);window.addEventListener("devicemotion",this.onDeviceMotion);}
     this.keys = scene.input.keyboard.addKeys({
       up: "UP",
       down: "DOWN",
@@ -77,8 +78,9 @@ export class InputSystem {
       this.origin = { x: pointer.x, y: pointer.y };
       this.touchDragged = false;
       this.tapTarget = scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      this.stick?.classList.add("is-active");
-      this.stick?.classList.add('engaged');
+      // Show the floating stick only after a real drag, never for a simple tap.
+      this.stick?.style.setProperty("left",`${Math.max(49,Math.min(scene.cameras.main.width-49,pointer.x))}px`);
+      this.stick?.style.setProperty("top",`${Math.max(105,Math.min(scene.cameras.main.height-49,pointer.y))}px`);
     };
 
     this.onPointerMove = (pointer) => {
@@ -90,6 +92,7 @@ export class InputSystem {
       if (Math.abs(dx) + Math.abs(dy) > 10) {
         this.touchDragged = true;
         this.tapTarget = null;
+        this.stick?.classList.add("is-active","engaged");
       }
       this.vector.set(dx / radius, dy / radius);
       if (this.vector.length() > 1) this.vector.normalize();
@@ -125,9 +128,8 @@ export class InputSystem {
   destroy() {
     if (!this.scene) return;
     this.pounceButton?.removeEventListener("pointerdown", this.onPounce);
-    this.motionButton?.removeEventListener('click',this.onMotionClick);
     this.motionButton?.classList.remove('is-active');
-    if(this.motionButton)this.motionButton.textContent='Tilt: off';
+    if(this.motionButton){this.motionButton.dataset.state='off';this.motionButton.setAttribute('aria-label','Tilt inactive');}
     window.removeEventListener('deviceorientation',this.onOrientation);
     window.removeEventListener('devicemotion',this.onDeviceMotion);
     this.scene.input.off("pointerdown", this.onPointerDown);
@@ -172,26 +174,8 @@ export class InputSystem {
   updateMotionStatus(){
     const m=this.motion,b=this.motionButton;if(!m?.enabled||!b)return;
     const now=performance.now();
-    const status=now-m.last<650&&m.last>0?(Math.hypot(m.x,m.y)>.12?"Tilt: steering":"Tilt: ready"):(now-m.started>1800?"Tilt: no data":"Tilt: calibrating");
-    if(b.textContent!==status)b.textContent=status;
-  }
-  async toggleMotion(){
-    const m=this.motion,button=this.motionButton;if(!m||!button||m.requesting)return;
-    if(m.enabled){m.enabled=false;window.removeEventListener('deviceorientation',this.onOrientation);window.removeEventListener('devicemotion',this.onDeviceMotion);this.resetMotion();button.textContent='Tilt: off';return;}
-    m.requesting=true;button.textContent='Tilt: requesting';
-    try{
-      const apis=[window.DeviceOrientationEvent,window.DeviceMotionEvent].filter(Boolean);
-      if(!apis.length)throw Error('unavailable');
-      // Invoke permission APIs inside the original tap gesture, before any await.
-      const requests=apis.map(api=>{try{return typeof api.requestPermission==='function'?Promise.resolve(api.requestPermission()):Promise.resolve('granted');}catch(e){return Promise.reject(e);}});
-      const results=await Promise.allSettled(requests);
-      if(!results.some(r=>r.status==='fulfilled'&&r.value==='granted'))throw Error('denied');
-      if(!this.scene)return;
-      this.resetTouch();this.resetMotion();m.enabled=true;
-      window.addEventListener('deviceorientation',this.onOrientation);
-      window.addEventListener('devicemotion',this.onDeviceMotion);
-      button.textContent='Tilt: calibrating';
-    }catch(e){button.textContent='Tilt: blocked';}finally{m.requesting=false;}
+    const state=now-m.last<650&&m.last>0?(Math.hypot(m.x,m.y)>.12?"steering":"ready"):(now-m.started>1800?"no-data":"calibrating");
+    if(b.dataset.state!==state){b.dataset.state=state;b.setAttribute("aria-label","Tilt: "+state);b.title=state==="no-data"?"No motion data; drag to steer":"Tilt: "+state;}
   }
   readMotion(e){
     const m=this.motion;if(!m?.enabled||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
@@ -207,7 +191,7 @@ export class InputSystem {
     this.applyMotion(beta,gamma,'gravity');
   }
   applyMotion(beta,gamma,source){
-    const m=this.motion,angle=screen.orientation?.angle??window.orientation??0;
+    const m=this.motion,angle=orientationAngle();
     if(!m.neutral||m.neutral.angle!==angle||m.source!==source){m.neutral={beta,gamma,angle};m.source=source;m.x=0;m.y=0;}
     const diff=(a,b)=>((a-b+540)%360)-180;
     const axis=n=>Math.sign(n)*Math.min(1,Math.max(0,(Math.abs(n)-2)/12));

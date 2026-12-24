@@ -1,4 +1,4 @@
-import { audioSystem } from "../systems/AudioSystem.js";
+import { audioSystem } from "../systems/AudioSystem.js?v=dev5";
 
 export class ScoreScene extends Phaser.Scene {
   constructor() {
@@ -39,7 +39,8 @@ export class ScoreScene extends Phaser.Scene {
       this.scene.start("PlayScene", {
         player: this.score.player,
         daisyId: this.score.daisyId,
-        parkId: this.score.parkId
+        parkId: this.score.parkId,
+        controlMode: this.score.controlMode || "touch"
       });
     };
   }

@@ -84,7 +84,8 @@ class AudioSystem {
 
   paintButton() {
     if (!this.button) return;
-    this.button.textContent = this.muted ? "Muted" : "Sound On";
+    this.button.dataset.muted = String(this.muted);
+    this.button.setAttribute("aria-label",this.muted ? "Unmute" : "Mute");
     this.button.setAttribute("aria-pressed", String(this.muted));
   }
 }
