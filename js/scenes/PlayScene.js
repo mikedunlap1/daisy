@@ -1,12 +1,12 @@
 import { DAISIES } from "../config/daisies.js";
 import { PARKS } from "../config/parks.js";
 import { GAME } from "../config/game.js";
-import { InputSystem } from "../systems/InputSystem.js?v=dev2";
-import { ParallaxSystem } from "../systems/ParallaxSystem.js?v=dev2";
-import { BallPhysicsSystem } from "../systems/BallPhysicsSystem.js?v=dev2";
-import { DaisyController } from "../systems/DaisyController.js?v=dev2";
-import { ThrowSystem } from "../systems/ThrowSystem.js?v=dev2";
-import { CameraSystem } from "../systems/CameraSystem.js?v=dev2";
+import { InputSystem } from "../systems/InputSystem.js?v=dev3";
+import { ParallaxSystem } from "../systems/ParallaxSystem.js?v=dev3";
+import { BallPhysicsSystem } from "../systems/BallPhysicsSystem.js?v=dev3";
+import { DaisyController } from "../systems/DaisyController.js?v=dev3";
+import { ThrowSystem } from "../systems/ThrowSystem.js?v=dev3";
+import { CameraSystem } from "../systems/CameraSystem.js?v=dev3";
 import { ScoreSystem } from "../systems/ScoreSystem.js";
 import { submitScore } from "../data/api.js";
 import { audioSystem } from "../systems/AudioSystem.js";
@@ -159,6 +159,7 @@ export class PlayScene extends Phaser.Scene {
 
     this.cameraSystem.update(delta);
     this.throwSystem.update(now, this.balls.countActive(true), this.scoreSystem.level);
+    for(const ball of this.balls.getChildren()){if(ball.active&&ball.flightData&&ball.flightData.launchTravel===undefined)ball.flightData.launchTravel=this.daisy.totalTravel;}
     this.parallax.update(this.cameras.main);
     if(!this.lastHud || this.elapsedMs-this.lastHud>90){this.lastHud=this.elapsedMs;this.updateHud(Math.max(0, this.roundMs + this.bonusMs - this.elapsedMs));}
   }

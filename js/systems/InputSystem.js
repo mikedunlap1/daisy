@@ -18,12 +18,13 @@ export class InputSystem {
 
   attach(scene) {
     this.scene = scene;
-    this.motion = {enabled:false,neutral:null,x:0,y:0,last:0};
+    this.motion = {enabled:false,neutral:null,x:0,y:0,last:0,started:0,source:null,lastOrientation:0,requesting:false};
     this.motionButton=document.querySelector('#motion-toggle');
     this.onMotionClick=()=>this.toggleMotion();
     this.motionButton?.addEventListener('click',this.onMotionClick);
-    this.motionButton?.classList.toggle('is-active',Boolean(window.DeviceOrientationEvent)&&window.matchMedia('(pointer: coarse)').matches);
+    this.motionButton?.classList.toggle('is-active',Boolean(window.DeviceOrientationEvent||window.DeviceMotionEvent)&&window.matchMedia('(pointer: coarse)').matches);
     this.onOrientation=(e)=>this.readMotion(e);
+    this.onDeviceMotion=(e)=>this.readGravity(e);
     this.keys = scene.input.keyboard.addKeys({
       up: "UP",
       down: "DOWN",
@@ -128,6 +129,7 @@ export class InputSystem {
     this.motionButton?.classList.remove('is-active');
     if(this.motionButton)this.motionButton.textContent='Tilt: off';
     window.removeEventListener('deviceorientation',this.onOrientation);
+    window.removeEventListener('devicemotion',this.onDeviceMotion);
     this.scene.input.off("pointerdown", this.onPointerDown);
     this.scene.input.off("pointermove", this.onPointerMove);
     this.scene.input.off("pointerup", this.onPointerUp);
@@ -143,6 +145,7 @@ export class InputSystem {
 
   getVector() {
     if (!this.keys) return this.vector.clone();
+    this.updateMotionStatus();
     const left = this.keys.left.isDown || this.keys.a.isDown || this.keyState.has("arrowleft") || this.keyState.has("a");
     const right = this.keys.right.isDown || this.keys.d.isDown || this.keyState.has("arrowright") || this.keyState.has("d");
     const up = this.keys.up.isDown || this.keys.w.isDown || this.keyState.has("arrowup") || this.keyState.has("w");
@@ -161,32 +164,56 @@ export class InputSystem {
         return direction.normalize();
       }
     }
-    if(this.motion?.enabled && performance.now()-this.motion.last<500)return this.screenToWorld(new Phaser.Math.Vector2(this.motion.x,this.motion.y));
+    if(this.motion?.enabled && performance.now()-this.motion.last<650)return this.screenToWorld(new Phaser.Math.Vector2(this.motion.x,this.motion.y));
     return this.screenToWorld(this.vector.clone());
   }
   screenToWorld(v){return v.rotate(-(this.scene?.cameras.main.rotation||0));}
-  resetMotion(){if(!this.motion)return;this.motion.neutral=null;this.motion.x=0;this.motion.y=0;this.motion.last=0;}
+  resetMotion(){if(!this.motion)return;const m=this.motion;m.neutral=null;m.x=0;m.y=0;m.last=0;m.source=null;m.lastOrientation=0;m.started=performance.now();}
+  updateMotionStatus(){
+    const m=this.motion,b=this.motionButton;if(!m?.enabled||!b)return;
+    const now=performance.now();
+    const status=now-m.last<650&&m.last>0?(Math.hypot(m.x,m.y)>.12?"Tilt: steering":"Tilt: ready"):(now-m.started>1800?"Tilt: no data":"Tilt: calibrating");
+    if(b.textContent!==status)b.textContent=status;
+  }
   async toggleMotion(){
-    const m=this.motion,button=this.motionButton;if(!m||!button)return;
-    if(m.enabled){m.enabled=false;window.removeEventListener('deviceorientation',this.onOrientation);this.resetMotion();button.textContent='Tilt: off';return;}
+    const m=this.motion,button=this.motionButton;if(!m||!button||m.requesting)return;
+    if(m.enabled){m.enabled=false;window.removeEventListener('deviceorientation',this.onOrientation);window.removeEventListener('devicemotion',this.onDeviceMotion);this.resetMotion();button.textContent='Tilt: off';return;}
+    m.requesting=true;button.textContent='Tilt: requesting';
     try{
-      const API=window.DeviceOrientationEvent;
-      if(!API)throw Error('unavailable');
-      if(typeof API.requestPermission==='function'&&await API.requestPermission()!=='granted')throw Error('denied');
+      const apis=[window.DeviceOrientationEvent,window.DeviceMotionEvent].filter(Boolean);
+      if(!apis.length)throw Error('unavailable');
+      // Invoke permission APIs inside the original tap gesture, before any await.
+      const requests=apis.map(api=>{try{return typeof api.requestPermission==='function'?Promise.resolve(api.requestPermission()):Promise.resolve('granted');}catch(e){return Promise.reject(e);}});
+      const results=await Promise.allSettled(requests);
+      if(!results.some(r=>r.status==='fulfilled'&&r.value==='granted'))throw Error('denied');
       if(!this.scene)return;
       this.resetTouch();this.resetMotion();m.enabled=true;
       window.addEventListener('deviceorientation',this.onOrientation);
+      window.addEventListener('devicemotion',this.onDeviceMotion);
       button.textContent='Tilt: calibrating';
-    }catch(e){button.textContent='Tilt unavailable';}
+    }catch(e){button.textContent='Tilt: blocked';}finally{m.requesting=false;}
   }
   readMotion(e){
     const m=this.motion;if(!m?.enabled||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
-    const angle=screen.orientation?.angle??window.orientation??0;
-    if(!m.neutral||m.neutral.angle!==angle){m.neutral={beta:e.beta,gamma:e.gamma,angle};m.x=0;m.y=0;this.motionButton.textContent='Tilt: on';}
-    const axis=n=>Math.sign(n)*Math.min(1,Math.max(0,(Math.abs(n)-4)/19));
-    const raw=new Phaser.Math.Vector2(axis(e.gamma-m.neutral.gamma),axis(e.beta-m.neutral.beta)).rotate(-angle*Math.PI/180);
+    m.lastOrientation=performance.now();
+    this.applyMotion(e.beta,e.gamma,'orientation');
+  }
+  readGravity(e){
+    const m=this.motion,g=e.accelerationIncludingGravity;
+    if(!m?.enabled||!g||performance.now()-m.lastOrientation<650&&m.lastOrientation>0)return;
+    if(![g.x,g.y,g.z].every(Number.isFinite))return;
+    const beta=Math.atan2(-g.y,Math.hypot(g.x,g.z))*180/Math.PI;
+    const gamma=Math.atan2(g.x,Math.hypot(g.y,g.z))*180/Math.PI;
+    this.applyMotion(beta,gamma,'gravity');
+  }
+  applyMotion(beta,gamma,source){
+    const m=this.motion,angle=screen.orientation?.angle??window.orientation??0;
+    if(!m.neutral||m.neutral.angle!==angle||m.source!==source){m.neutral={beta,gamma,angle};m.source=source;m.x=0;m.y=0;}
+    const diff=(a,b)=>((a-b+540)%360)-180;
+    const axis=n=>Math.sign(n)*Math.min(1,Math.max(0,(Math.abs(n)-2)/12));
+    const raw=new Phaser.Math.Vector2(axis(diff(gamma,m.neutral.gamma)),axis(diff(beta,m.neutral.beta))).rotate(-angle*Math.PI/180);
     if(raw.length()>1)raw.normalize();
-    m.x+=(raw.x-m.x)*.22;m.y+=(raw.y-m.y)*.22;m.last=performance.now();
+    m.x+=(raw.x-m.x)*.36;m.y+=(raw.y-m.y)*.36;m.last=performance.now();
   }
 
   consumeJump() {

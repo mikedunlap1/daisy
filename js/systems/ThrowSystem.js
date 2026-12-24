@@ -33,26 +33,37 @@ export class ThrowSystem {
     if(remaining.length>=cap){if(!useful.length){this.ballSystem.retire(remaining.sort((a,b)=>b.flightData.age-a.flightData.age)[0]);}else return;}
     if(useful.length&&now-this.lastThrow<Math.max(1600,2500-level*170))return;
     if(useful.length>=Math.min(cap,level>=3?2:1)&&now-this.lastThrow<cfg.maxQuietMs)return;
-    const side=d.sprite.x<(view.left+view.right)/2?"right":"left";
+    const side=d.sprite.x-view.left>view.right-d.sprite.x?"left":"right";
     this.pending={side,at:now+cfg.windupMs,seed:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1]};this.placeLauncher(this.plan(level,side,this.pending.seed));
     this.launcher?.classList.remove("swing");this.launcher?.classList.add("ready");
-    if(this.callout){this.callout.textContent=side==="left"?"BALL INCOMING  ‹":"BALL INCOMING  ›";this.callout.classList.add("is-active");}
+    if(this.callout){this.callout.textContent="CHASE THE LANDING RING";this.callout.classList.add("is-active");}
   }
   plan(level,side,seed=[0,0,0]){
     const d=this.scene.daisy, camera=this.scene.cameraSystem, view=camera.safeView(48);
     const l=Math.min(view.left,view.right),r=Math.max(view.left,view.right);
-    const x=side==="left"?l:r;
     const easy=d.stamina<.35||this.scene.scoreSystem.streak===0;
-    const spread=(easy?46:75)+Math.min(75,(level-1)*14);
-    const travel=clamp((r-l)*.30,44,135);
-    const leadX=clamp(d.velocity.x*.24,-travel,travel), leadY=clamp(d.velocity.y*.20,-42,42);
-    // Target a visible, reachable point slightly ahead of the player, not a distant random lane.
-    const offset=seed[0]*spread;
-    const targetX=clamp(d.sprite.x+leadX+offset,Math.min(l+16,r),Math.max(r-16,l));
-    const targetY=clamp(d.groundY+leadY+seed[1]*38,GAME.world.floorMinY+12,GAME.world.floorMaxY-32);
-    const y=clamp(targetY+seed[2]*45,GAME.world.floorMinY+10,GAME.world.floorMaxY-30);
+    const gap=(easy?105:130)+Math.min(35,(level-1)*9);
+    const minX=l+12,maxX=Math.max(minX,r-12), minY=GAME.world.floorMinY+12,maxY=GAME.world.floorMaxY-30;
+    // Prefer a throw on the same side as its landing point, away from Daisy.
+    // The reachable target must require pursuit even when the player is idle.
+    const positions=[];
+    for(const sign of [-1,1]){
+      for(const ySign of [-1,1]){
+        const tx=clamp(d.sprite.x+sign*(gap+seed[0]*18),minX,maxX);
+        const ty=clamp(d.groundY+ySign*(65+seed[1]*22),minY,maxY);
+        const distance=Math.hypot(tx-d.sprite.x,ty-d.groundY);
+        const forward=(tx-d.sprite.x)*d.velocity.x+(ty-d.groundY)*d.velocity.y;
+        const preferred=sign===(side==="left"?-1:1)?12:0;
+        positions.push({tx,ty,sign,distance,rank:distance+preferred+clamp(forward/2500,-24,24)+seed[2]*ySign*8});
+      }
+    }
+    const eligible=positions.filter(p=>p.distance>=95);
+    const p=(eligible.length?eligible:positions).sort((a,b)=>b.rank-a.rank)[0];
+    const targetX=p.tx,targetY=p.ty,actualSide=p.sign<0?"left":"right";
+    const x=actualSide==="left"?l:r;
+    const y=clamp(targetY+seed[2]*22,minY,maxY);
     const vz=easy?560:Math.min(700,600+level*14),t=2*vz/GAME.ball.gravity;
-    return {side,x,y,vx:(targetX-x)/t,vy:-vz,groundVy:(targetY-y)/t,landingX:targetX,landingY:targetY};
+    return {side:actualSide,x,y,vx:(targetX-x)/t,vy:-vz,groundVy:(targetY-y)/t,landingX:targetX,landingY:targetY};
   }
   placeLauncher(p){
     const c=this.scene.cameraSystem.screenPoint(p.x,p.y-24), el=this.launcher;

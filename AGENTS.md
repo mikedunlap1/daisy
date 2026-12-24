@@ -21,3 +21,7 @@
 - Upgrade the existing Phaser 3 architecture in place. No engine or codebase rewrite without explicit approval.
 - Selected camera approach: smooth follow with modest directional banking, upright DOM HUD, and portrait-first framing; do not attempt full 360-degree orbit with flat art.
 - Motion steering is optional and off by default. Keep drag/tap and keyboard fallback.
+
+- Throws must encourage pursuit: aim away from Daisy's current location and award a catch only after actual ground movement since launch. No camping for points.
+- Use source-art silhouettes as depth-sorted occluders (mailbox first); avoid artificial rectangles or redrawing the original scene.
+- One balanced Daisy on the start screen for now. Retain variant data for future modes.

@@ -19,6 +19,7 @@ export class BootScene extends Phaser.Scene {
 
   create() {
     this.createParkTextures();
+    this.createMailboxOccluder();
     this.createPropTextures();
     this.createDaisyAnimations();
     document.querySelector("#boot-fill").style.width = "100%";
@@ -39,6 +40,26 @@ export class BootScene extends Phaser.Scene {
         if (parkIndex === 0) this.textures.addCanvas(`park-${layer}`, canvas);
       });
     });
+  }
+
+  createMailboxOccluder() {
+    const image=this.textures.get("backyard-171-wide")?.getSourceImage();
+    if(!image)return;
+    // Match the exact image fit used by drawParkLayer. Silhouette traced from
+    // the original 2172x724 art; transparent pixels expose Daisy around the post.
+    const scale=Math.max(W/image.width,H/image.height);
+    const ox=(W-image.width*scale)/2,oy=(H-image.height*scale)/2;
+    const bounds={x:2049,y:403,w:66,h:114};
+    const canvas=document.createElement("canvas");canvas.width=bounds.w;canvas.height=bounds.h;
+    const ctx=canvas.getContext("2d");ctx.save();ctx.translate(-bounds.x,-bounds.y);
+    const outline=[[2053,420],[2059,416],[2065,416],[2065,407],[2075,406],[2076,416],[2099,415],[2106,419],[2110,426],[2111,441],[2091,445],[2089,456],[2090,505],[2087,512],[2075,514],[2072,506],[2072,455],[2068,448],[2054,443]];
+    ctx.beginPath();outline.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.clip();
+    ctx.drawImage(image,0,0,2172,724);
+    ctx.fillStyle="rgba(255,174,77,.12)";ctx.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);
+    ctx.globalCompositeOperation="screen";ctx.fillStyle="rgba(255,224,177,.14)";ctx.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);
+    ctx.restore();
+    this.textures.addCanvas("backyard-mailbox-occluder",canvas);
+    this.registry.set("mailboxOccluder",{x:ox+bounds.x*scale,y:oy+bounds.y*scale,w:bounds.w*scale,h:bounds.h*scale,baseY:oy+512*scale});
   }
 
   createPropTextures() {

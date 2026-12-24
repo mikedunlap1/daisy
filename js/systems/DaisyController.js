@@ -3,7 +3,7 @@ const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const scaleAt = y => Phaser.Math.Linear(.70,1.12,clamp((y-GAME.world.floorMinY)/(GAME.world.floorMaxY-GAME.world.floorMinY),0,1));
 export class DaisyController {
   constructor(scene, variant) {
-    this.scene=scene; this.variant=variant; this.stamina=1; this.jumpHeight=0; this.jumpVelocity=0; this.groundY=GAME.world.startY; this.velocity=new Phaser.Math.Vector2(); this.direction="se"; this.actionUntil=0; this.jumpCooldown=0;
+    this.scene=scene; this.variant=variant; this.stamina=1; this.jumpHeight=0; this.jumpVelocity=0; this.groundY=GAME.world.startY; this.velocity=new Phaser.Math.Vector2(); this.direction="se"; this.actionUntil=0; this.jumpCooldown=0; this.totalTravel=0;
     this.shadow=scene.add.ellipse(GAME.world.startX,this.groundY,76,17,0x18241a,.34);
     this.sprite=scene.add.sprite(GAME.world.startX,this.groundY,"daisy","run-se-0.png").setOrigin(.5,192/208);
   }
@@ -24,9 +24,11 @@ export class DaisyController {
       this.jumpHeight+=this.jumpVelocity*dt; this.jumpVelocity-=GAME.daisy.jumpGravity*dt;
       if(this.jumpHeight<=0){this.jumpHeight=0;this.jumpVelocity=0;}
     }
+    const previousX=this.sprite.x,previousY=this.groundY;
     const depthScale=scaleAt(this.groundY);
     this.sprite.x=clamp(this.sprite.x+this.velocity.x*dt*depthScale,55,GAME.world.width-55);
     this.groundY=clamp(this.groundY+this.velocity.y*dt*depthScale,GAME.world.floorMinY,GAME.world.floorMaxY);
+    this.totalTravel+=Math.hypot(this.sprite.x-previousX,this.groundY-previousY);
     this.sprite.y=this.groundY-this.jumpHeight*.65;
     this.sprite.setDisplaySize(GAME.render.daisyWidth*depthScale,GAME.render.daisyHeight*depthScale);
     this.sprite.setDepth(100+this.groundY);
@@ -46,6 +48,9 @@ export class DaisyController {
   tryCatch(ball) {
     const d=ball.flightData;
     if(!ball.active||!d||d.caught)return null;
+    // Require actual world-space movement after each throw, not joystick input or jumping in place.
+    const travel=this.totalTravel-(d.launchTravel??this.totalTravel);
+    if(travel<48)return null;
     const air=this.jumpHeight>20&&d.height>35;
     const assist=this.scene.cameras.main.height>this.scene.cameras.main.width?1.20:1;
     const s=scaleAt(this.groundY), rx=(air?76:58)*s*this.variant.stats.focus**.35*assist, ry=(air?55:40)*s*assist;

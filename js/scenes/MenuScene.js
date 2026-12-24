@@ -33,7 +33,6 @@ export class MenuScene extends Phaser.Scene {
     const hud = document.querySelector("#hud");
     const nameInput = document.querySelector("#player-name");
     const start = document.querySelector("#start-game");
-    const daisyCards = document.querySelector("#daisy-cards");
     menu.classList.add("is-active");
     score.classList.remove("is-active");
     hud.classList.remove("is-active");
@@ -41,33 +40,9 @@ export class MenuScene extends Phaser.Scene {
     document.querySelector("#pause-toggle").classList.remove("is-active");
     nameInput.value = settings.playerName || "";
 
-    let selectedDaisy = DAISIES.some((daisy) => daisy.id === settings.daisyId) ? settings.daisyId : DAISIES[0].id;
-    let selectedPark = PARKS.some((park) => park.id === settings.parkId) ? settings.parkId : PARKS[0].id;
-
-    const paintSelections = () => {
-      document.querySelectorAll("[data-daisy-id]").forEach((card) => card.classList.toggle("is-selected", card.dataset.daisyId === selectedDaisy));
-      menu.dataset.daisy = selectedDaisy;
-    };
-
-    daisyCards.innerHTML = DAISIES.map((daisy) => `
-      <button class="select-card" type="button" data-daisy-id="${daisy.id}">
-        <span class="card-sprite css-daisy" aria-hidden="true"></span>
-        <h3>${daisy.name}</h3>
-        <p>${daisy.blurb}</p>
-        <div class="stat-bars">
-          ${Object.entries(daisy.stats).map(([label, value]) => `
-            <span class="stat-row"><span>${label}</span><i style="width:${Math.round(value * 62)}%"></i></span>
-          `).join("")}
-        </div>
-      </button>
-    `).join("");
-
-    daisyCards.onclick = (event) => {
-      const card = event.target.closest("[data-daisy-id]");
-      if (!card) return;
-      selectedDaisy = card.dataset.daisyId;
-      paintSelections();
-    };
+    const selectedDaisy = DAISIES[0].id;
+    const selectedPark = PARKS.some((park) => park.id === settings.parkId) ? settings.parkId : PARKS[0].id;
+    menu.dataset.daisy=selectedDaisy;
 
     start.onclick = async () => {
       const nextSettings = { daisyId: selectedDaisy, parkId: selectedPark, playerName: nameInput.value.trim() };
@@ -79,6 +54,5 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start("PlayScene", { ...nextSettings, player });
     };
 
-    paintSelections();
   }
 }
