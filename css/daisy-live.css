@@ -33,3 +33,7 @@
 
 /* Weather selection belongs to its own dialog, never the start-menu form. */
 button.live-brand{border:0;border-right:1px solid #c6e48044;cursor:pointer;touch-action:manipulation}button.live-brand:disabled{cursor:default;opacity:1}button.live-brand:focus-visible{outline:1px solid #d8f978;outline-offset:-2px}.weather-choice-status{font-size:12px!important;color:#b9e3ff!important;min-height:18px;margin:8px 0}.weather-permission[hidden]{display:none!important}.weather-permission:not([hidden]){display:grid}.weather-permission .calibration-secondary{width:100%}
+
+/* Measure a true intrinsic text width; never truncate the article string. */
+.live-message-window{display:block;overflow:hidden;scroll-behavior:auto!important}.live-message{display:inline-block;width:max-content;min-width:max-content;max-width:none;padding-right:2px}.live-track{white-space:nowrap;overflow:hidden}.live-item{grid-template-columns:max-content minmax(0,1fr)}
+@media(prefers-reduced-motion:reduce){.live-message-window{overflow-x:auto;touch-action:pan-x}}

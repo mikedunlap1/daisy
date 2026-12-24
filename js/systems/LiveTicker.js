@@ -1,7 +1,7 @@
 // Standalone browser mode; no n8n requests.
 const track=document.querySelector("#live-track"),status=document.querySelector("#live-status"),weatherBadge=document.querySelector("#live-weather"),weatherPrompt=document.querySelector("#weather-permission"),menu=document.querySelector("#menu-overlay"),score=document.querySelector("#score-overlay"),allow=document.querySelector("#weather-allow"),skip=document.querySelector("#weather-skip"),settingsButton=document.querySelector("#live-settings");
 const TTL=900000,now=()=>Date.now(), read=k=>{try{return JSON.parse(localStorage.getItem("daisy-live-"+k)||"null")}catch{return null}},write=(k,v)=>{try{localStorage.setItem("daisy-live-"+k,JSON.stringify(v))}catch{}};
-const trim=s=>String(s||"").replace(/\s+/g," ").trim().slice(0,100),link=s=>{try{const u=new URL(s);return u.protocol==="https:"?u.href:null}catch{return null}};
+const trim=s=>String(s||"").replace(/\s+/g," ").trim(),link=s=>{try{const u=new URL(s);return u.protocol==="https:"?u.href:null}catch{return null}};
 async function json(url){const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);try{const r=await fetch(url,{signal:c.signal,credentials:"omit",referrerPolicy:"no-referrer"});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 async function cached(k,fn,ttl=TTL,maxAge=7200000){const c=read(k);if(c&&now()-c.at<ttl&&Array.isArray(c.items))return c.items;try{const items=await fn();if(!items.length)throw Error("empty");write(k,{at:now(),items});return items}catch{return c&&now()-c.at<maxAge&&Array.isArray(c.items)?c.items:[]}}
 const LEAGUES=[["NFL",4391],["NHL",4380],["NBA",4387]];
@@ -30,7 +30,7 @@ function formatHeadlines(rows,stamp=Date.now()){
   const pub=PUBLISHERS.find(([domain])=>u.hostname===domain||u.hostname.endsWith("."+domain));
   if(!pub||seen.has(u.origin+u.pathname)||!u.pathname||u.pathname==="/"||/\.(pdf|zip)$/i.test(u.pathname))continue;
   seen.add(u.origin+u.pathname);
-  out.push({kind:pub[2],text:pub[1]+" · "+trim(x.title),url:u.href,source:pub[1]+" (article link via HN Search; submitted title)"});
+  out.push({kind:pub[2],text:trim(x.title),url:u.href,source:pub[1]+" (article link via HN Search; submitted title)"});
  }
  return out;
 }
@@ -51,7 +51,7 @@ const backyard={lat:40.7,lon:-80.1}; // Approximate Cranberry Township, PA, not 
 let coords=read("location");if(!validCoords(coords))coords=null;
 let wx=[],shared=[],news=[],busy=false,version=0,loading=true,index=0,lastKey="",items=[],advanceTimer=null,panFrame=null,locationPending=false;
 const joke={kind:"DAISY",text:"Local dog demands more tennis balls"};
-let sportsOffset=0,weatherOffset=0,promptAnswered=Boolean(read("weather-dialog-v1"));
+let sportsOffset=0,weatherOffset=0,promptAnswered=Boolean(read("weather-dialog-v1")),rotationReady=false,activeRotationCounts={sCount:0,wCount:0};
 const rounded=(n,suffix)=>Number.isFinite(n)?Math.round(n)+suffix:null;
 function condition(code){
  if(!Number.isFinite(code))return "Conditions unknown";
@@ -78,12 +78,15 @@ function buildRotation(headlines,sportsRows,weatherRows,sOffset=0,wOffset=0){
  const out=[];let sCount=0,wCount=0,saidDaisy=false;
  const addSport=()=>{if(sCount<sportsRows.length){out.push(sportsRows[(sOffset+sCount)%sportsRows.length]);sCount++;}};
  const addWeather=()=>{if(wCount<weatherRows.length){out.push(weatherRows[(wOffset+wCount)%weatherRows.length]);wCount++;}};
- // A headline-first mix: 5 articles per sports result, 10 per forecast.
- if(!headlines.length){addWeather();for(let i=0;i<3;i++)addSport();}
+ // Open with weather and a score, then keep the majority of slots for articles.
+ addWeather();addSport();
+ const sportBudget=headlines.length?Math.max(1,Math.floor(headlines.length/5)):3;
+ const weatherBudget=headlines.length?Math.max(1,Math.floor(headlines.length/10)):1;
+ if(!headlines.length){while(sCount<Math.min(sportBudget,sportsRows.length))addSport();}
  for(let i=0;i<headlines.length;i++){
   out.push(headlines[i]);
-  if((i+1)%5===0||i===headlines.length-1&&sCount===0)addSport();
-  if((i+1)%10===0||i===headlines.length-1&&wCount===0)addWeather();
+  if((i+1)%5===0&&sCount<sportBudget)addSport();
+  if((i+1)%10===0&&wCount<weatherBudget)addWeather();
   if(i===9){out.push(joke);saidDaisy=true;}
  }
  if(!saidDaisy)out.push(joke);
@@ -91,11 +94,11 @@ function buildRotation(headlines,sportsRows,weatherRows,sOffset=0,wOffset=0){
 }
 function makeItems(){
  const result=buildRotation(news,shared.filter(x=>x.kind==="SPORTS"),wx,sportsOffset,weatherOffset);
+ activeRotationCounts={sCount:result.sCount,wCount:result.wCount};
  return result.out;
 }
 function nextCycle(){
- const counts=buildRotation(news,shared.filter(x=>x.kind==="SPORTS"),wx,sportsOffset,weatherOffset);
- sportsOffset+=counts.sCount;weatherOffset+=counts.wCount;news=shuffled(news);items=makeItems();
+ sportsOffset+=activeRotationCounts.sCount;weatherOffset+=activeRotationCounts.wCount;news=shuffled(news);items=makeItems();
 }
 function show(i){
  if(!track||!items.length)return;index=(i+items.length)%items.length;const item=items[index];lastKey=item.kind+item.text;
@@ -106,19 +109,38 @@ function show(i){
  const msg=document.createElement("span");msg.className="live-message";msg.textContent=trim(item.text);
  viewport.append(msg);el.append(tag,viewport);track.replaceChildren(el);
  clearTimeout(advanceTimer);if(panFrame!==null)cancelAnimationFrame(panFrame);
- // Native scroll offsets, not CSS transforms: the text cannot paint outside the scroll box.
+ const advance=()=>{if(track.firstChild!==el)return;if(index===items.length-1){nextCycle();show(0);}else show(index+1);};
+ // Native scroll only. Advance from the animation's completion, never a competing deadline.
+ // A clipped headline is measured after layout and scrolled to its actual right edge.
  panFrame=requestAnimationFrame(()=>{
    if(track.firstChild!==el)return;
-   const overflow=Math.max(0,viewport.scrollWidth-viewport.clientWidth),reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-   const duration=overflow>2&&!reduced?Math.max(2500,overflow/24*1000):0;
-   if(duration){const started=performance.now()+2000;const step=t=>{if(track.firstChild!==el)return;const progress=Math.max(0,Math.min(1,(t-started)/duration));viewport.scrollLeft=Math.round(progress*overflow);if(progress<1)panFrame=requestAnimationFrame(step);};panFrame=requestAnimationFrame(step);}
-   advanceTimer=setTimeout(()=>{if(index===items.length-1){nextCycle();show(0);}else show(index+1);},Math.max(6500,4000+duration));
+   viewport.scrollLeft=0;
+   const overflow=Math.max(0,Math.ceil(viewport.scrollWidth-viewport.clientWidth),Math.ceil(msg.getBoundingClientRect().width-viewport.clientWidth));
+   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+   if(overflow<=1){advanceTimer=setTimeout(advance,6500);return;}
+   if(reduced){advanceTimer=setTimeout(advance,Math.max(9000,4000+item.text.length*80));return;}
+   const duration=Math.max(2500,overflow/24*1000);
+   let elapsed=0,previous=null;
+   const step=t=>{
+    if(track.firstChild!==el)return;
+    if(previous!==null&&!document.hidden)elapsed+=Math.min(100,Math.max(0,t-previous));previous=t;
+    const progress=Math.max(0,Math.min(1,(elapsed-2200)/duration));
+    const maxScroll=Math.max(0,viewport.scrollWidth-viewport.clientWidth);
+    viewport.scrollLeft=Math.ceil(progress*maxScroll);
+    if(progress<1){panFrame=requestAnimationFrame(step);return;}
+    viewport.scrollLeft=maxScroll;
+    // Let the last words sit on screen before switching.
+    advanceTimer=setTimeout(advance,2400);
+   };
+   panFrame=requestAnimationFrame(step);
  });
 }
 function render(force=false){
- if(!track)return;items=makeItems();
+ if(!track)return;
  const first=wx[0];weatherBadge.textContent=first?.badge?(first.location==="Near you"?"":"YARD ")+first.badge:(loading?"WX …":"WX —");weatherBadge.title=first?.text||"Weather";weatherBadge.setAttribute("aria-label",first?.text||"Weather unavailable");
- const keep=items.findIndex(x=>x.kind+x.text===lastKey);if(force||keep<0||!track.firstChild)show(force?0:Math.max(0,keep));else index=keep;
+ // Feed updates are picked up on the next complete rotation, never mid-headline.
+ if(!rotationReady)return;
+ if(force||!items.length){items=makeItems();show(0);}
 }
 function paintLocation(){
  allow.textContent=locationPending?"Locating…":coords?"Use my current location":"Enable local weather";
@@ -133,11 +155,12 @@ async function refresh(forceWeather=false){
  const weatherTask=cached(key,()=>weather(target,label),forceWeather?0:TTL,3600000).then(async rows=>{
    if(v!==version)return;
    if(!rows.length&&c){rows=await cached("wx-v4-backyard",()=>weather(backyard,"Backyard (PA)"),TTL,3600000);}
-   if(v!==version)return;const firstLoad=loading;wx=rows;loading=false;paintLocation();render(firstLoad);
+   if(v!==version)return;wx=rows;loading=false;paintLocation();render();
  });
  const sportsTask=cached("sports-v2",sports,300000,3600000).then(rows=>{if(JSON.stringify(rows)!==JSON.stringify(shared)&&rows.some(x=>!shared.some(y=>y.url===x.url&&y.text===x.text)))shared=shuffled(rows);else if(!rows.length)shared=[];render();});
- const newsTask=cached("publisher-headlines-v1",headlines,600000,7200000).then(rows=>{if(rows.some(x=>!news.some(y=>y.url===x.url)))news=shuffled(rows);else if(!rows.length)news=[];render();});
+ const newsTask=cached("publisher-headlines-v2",headlines,600000,7200000).then(rows=>{if(rows.some(x=>!news.some(y=>y.url===x.url)))news=shuffled(rows);else if(!rows.length)news=[];render();});
  await Promise.allSettled([weatherTask,sportsTask,newsTask]);
+ if(v===version&&!rotationReady){rotationReady=true;render(true);}
  }finally{busy=false;if(v!==version)refresh(true);}
 }
 function completeWeatherChoice(choice){
@@ -150,11 +173,11 @@ function locate(){
   if(requestVersion!==version)return;
   const next={lat:Math.round(p.coords.latitude*10)/10,lon:Math.round(p.coords.longitude*10)/10};
   locationPending=false;if(!validCoords(next)){paintLocation();status.textContent="Location unavailable. Try again or use backyard weather.";return;}
-  coords=next;write("location",coords);wx=[];loading=true;completeWeatherChoice("local");paintLocation();render();refresh(true);
+  coords=next;write("location",coords);wx=[];loading=true;rotationReady=false;clearTimeout(advanceTimer);if(panFrame!==null)cancelAnimationFrame(panFrame);track.textContent="Updating weather…";completeWeatherChoice("local");paintLocation();render();refresh(true);
  },()=>{if(requestVersion!==version)return;locationPending=false;paintLocation();status.textContent="Location not shared. Try again or keep backyard weather.";},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
 }
 function useBackyard(){
- version++;locationPending=false;coords=null;write("location",null);wx=[];loading=true;completeWeatherChoice("backyard");paintLocation();render();refresh(true);
+ version++;locationPending=false;coords=null;write("location",null);wx=[];loading=true;rotationReady=false;clearTimeout(advanceTimer);if(panFrame!==null)cancelAnimationFrame(panFrame);track.textContent="Updating weather…";completeWeatherChoice("backyard");paintLocation();render();refresh(true);
 }
 function openWeather(){weatherPrompt.hidden=false;paintLocation();if(!allow.disabled)allow.focus({preventScroll:true});else skip.focus({preventScroll:true});}
 function offerWeather(){
@@ -169,4 +192,4 @@ paintLocation();render(true);refresh();offerWeather();
 setInterval(()=>{if(!document.hidden)refresh()},300000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
 
-let resizeTimer;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(items.length)show(index);},120);});
+let resizeTimer;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(rotationReady&&items.length)show(index);},120);});
