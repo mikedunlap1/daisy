@@ -30,3 +30,6 @@
 @media(prefers-reduced-motion:reduce){.live-message-window{overflow-x:auto;contain:paint}}
 
 .live-item[data-kind=NEWS] .live-category{color:#f4c6d6}.live-item[data-kind=SCIENCE] .live-category{color:#bcebcf}
+
+/* Weather selection belongs to its own dialog, never the start-menu form. */
+button.live-brand{border:0;border-right:1px solid #c6e48044;cursor:pointer;touch-action:manipulation}button.live-brand:disabled{cursor:default;opacity:1}button.live-brand:focus-visible{outline:1px solid #d8f978;outline-offset:-2px}.weather-choice-status{font-size:12px!important;color:#b9e3ff!important;min-height:18px;margin:8px 0}.weather-permission[hidden]{display:none!important}.weather-permission:not([hidden]){display:grid}.weather-permission .calibration-secondary{width:100%}

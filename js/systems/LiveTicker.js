@@ -1,5 +1,5 @@
 // Standalone browser mode; no n8n requests.
-const track=document.querySelector("#live-track"),button=document.querySelector("#live-locate"),status=document.querySelector("#live-status"),clear=document.querySelector("#live-clear"),weatherBadge=document.querySelector("#live-weather");
+const track=document.querySelector("#live-track"),status=document.querySelector("#live-status"),weatherBadge=document.querySelector("#live-weather"),weatherPrompt=document.querySelector("#weather-permission"),menu=document.querySelector("#menu-overlay"),score=document.querySelector("#score-overlay"),allow=document.querySelector("#weather-allow"),skip=document.querySelector("#weather-skip"),settingsButton=document.querySelector("#live-settings");
 const TTL=900000,now=()=>Date.now(), read=k=>{try{return JSON.parse(localStorage.getItem("daisy-live-"+k)||"null")}catch{return null}},write=(k,v)=>{try{localStorage.setItem("daisy-live-"+k,JSON.stringify(v))}catch{}};
 const trim=s=>String(s||"").replace(/\s+/g," ").trim().slice(0,100),link=s=>{try{const u=new URL(s);return u.protocol==="https:"?u.href:null}catch{return null}};
 async function json(url){const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);try{const r=await fetch(url,{signal:c.signal,credentials:"omit",referrerPolicy:"no-referrer"});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
@@ -51,6 +51,7 @@ const backyard={lat:40.7,lon:-80.1}; // Approximate Cranberry Township, PA, not 
 let coords=read("location");if(!validCoords(coords))coords=null;
 let wx=[],shared=[],news=[],busy=false,version=0,loading=true,index=0,lastKey="",items=[],advanceTimer=null,panFrame=null,locationPending=false;
 const joke={kind:"DAISY",text:"Local dog demands more tennis balls"};
+let sportsOffset=0,weatherOffset=0,promptAnswered=Boolean(read("weather-dialog-v1"));
 const rounded=(n,suffix)=>Number.isFinite(n)?Math.round(n)+suffix:null;
 function condition(code){
  if(!Number.isFinite(code))return "Conditions unknown";
@@ -73,13 +74,28 @@ async function weather(c,label){
  const p=new URLSearchParams({latitude:String(c.lat),longitude:String(c.lon),current:"temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m",daily:"temperature_2m_max,temperature_2m_min,precipitation_probability_max",forecast_days:"2",timezone:"auto",temperature_unit:"fahrenheit",wind_speed_unit:"mph"});
  return formatWeather(await json("https://api.open-meteo.com/v1/forecast?"+p),label);
 }
+function buildRotation(headlines,sportsRows,weatherRows,sOffset=0,wOffset=0){
+ const out=[];let sCount=0,wCount=0,saidDaisy=false;
+ const addSport=()=>{if(sCount<sportsRows.length){out.push(sportsRows[(sOffset+sCount)%sportsRows.length]);sCount++;}};
+ const addWeather=()=>{if(wCount<weatherRows.length){out.push(weatherRows[(wOffset+wCount)%weatherRows.length]);wCount++;}};
+ // A headline-first mix: 5 articles per sports result, 10 per forecast.
+ if(!headlines.length){addWeather();for(let i=0;i<3;i++)addSport();}
+ for(let i=0;i<headlines.length;i++){
+  out.push(headlines[i]);
+  if((i+1)%5===0||i===headlines.length-1&&sCount===0)addSport();
+  if((i+1)%10===0||i===headlines.length-1&&wCount===0)addWeather();
+  if(i===9){out.push(joke);saidDaisy=true;}
+ }
+ if(!saidDaisy)out.push(joke);
+ return {out,sCount,wCount};
+}
 function makeItems(){
- const out=[];const sportsRows=shared.filter(x=>x.kind==="SPORTS"),headlines=news;
- // Interleave forecasts with other content so weather repeats throughout the cycle.
- const weatherRows=wx.length?wx:[{kind:"WEATHER",text:loading?"Getting weather…":"Weather currently unavailable"}];
- for(let i=0;i<Math.max(weatherRows.length,sportsRows.length,headlines.length);i++){if(weatherRows[i])out.push(weatherRows[i]);else if(i%5===0&&wx.length)out.push(wx[i%wx.length]);if(sportsRows[i])out.push(sportsRows[i]);if(headlines[i])out.push(headlines[i]);}
- if(!sportsRows.length&&!busy)out.push({kind:"SPORTS",text:"Recent scores unavailable"});
- out.push(joke);return out;
+ const result=buildRotation(news,shared.filter(x=>x.kind==="SPORTS"),wx,sportsOffset,weatherOffset);
+ return result.out;
+}
+function nextCycle(){
+ const counts=buildRotation(news,shared.filter(x=>x.kind==="SPORTS"),wx,sportsOffset,weatherOffset);
+ sportsOffset+=counts.sCount;weatherOffset+=counts.wCount;news=shuffled(news);items=makeItems();
 }
 function show(i){
  if(!track||!items.length)return;index=(i+items.length)%items.length;const item=items[index];lastKey=item.kind+item.text;
@@ -96,7 +112,7 @@ function show(i){
    const overflow=Math.max(0,viewport.scrollWidth-viewport.clientWidth),reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
    const duration=overflow>2&&!reduced?Math.max(2500,overflow/24*1000):0;
    if(duration){const started=performance.now()+2000;const step=t=>{if(track.firstChild!==el)return;const progress=Math.max(0,Math.min(1,(t-started)/duration));viewport.scrollLeft=Math.round(progress*overflow);if(progress<1)panFrame=requestAnimationFrame(step);};panFrame=requestAnimationFrame(step);}
-   advanceTimer=setTimeout(()=>{if(index===items.length-1){shared=shuffled(shared);news=shuffled(news);items=makeItems();show(0);}else show(index+1);},Math.max(6500,4000+duration));
+   advanceTimer=setTimeout(()=>{if(index===items.length-1){nextCycle();show(0);}else show(index+1);},Math.max(6500,4000+duration));
  });
 }
 function render(force=false){
@@ -104,7 +120,11 @@ function render(force=false){
  const first=wx[0];weatherBadge.textContent=first?.badge?(first.location==="Near you"?"":"YARD ")+first.badge:(loading?"WX …":"WX —");weatherBadge.title=first?.text||"Weather";weatherBadge.setAttribute("aria-label",first?.text||"Weather unavailable");
  const keep=items.findIndex(x=>x.kind+x.text===lastKey);if(force||keep<0||!track.firstChild)show(force?0:Math.max(0,keep));else index=keep;
 }
-function paintLocation(){button.textContent=locationPending?"Locating…":coords?"Refresh local weather":"Use my location";button.disabled=locationPending;clear.hidden=!coords&&!read("weather-choice");status.textContent=locationPending?"Requesting location…":coords?(loading?"Loading local weather…":wx[0]?.location==="Near you"?"Local weather enabled":"Local forecast unavailable"):"Showing backyard weather";}
+function paintLocation(){
+ allow.textContent=locationPending?"Locating…":coords?"Use my current location":"Enable local weather";
+ allow.disabled=locationPending||!navigator.geolocation;
+ status.textContent=locationPending?"Requesting location…":coords?(loading?"Loading local weather…":wx[0]?.location==="Near you"?"Local weather enabled":"Local forecast unavailable"):"Showing backyard weather";
+}
 async function refresh(forceWeather=false){
  if(busy)return;busy=true;const c=coords,v=version;
  try{
@@ -120,27 +140,32 @@ async function refresh(forceWeather=false){
  await Promise.allSettled([weatherTask,sportsTask,newsTask]);
  }finally{busy=false;if(v!==version)refresh(true);}
 }
+function completeWeatherChoice(choice){
+ promptAnswered=true;write("weather-dialog-v1",true);write("weather-choice",choice);weatherPrompt.hidden=true;
+}
 function locate(){
- write("weather-choice","local");
- if(locationPending)return;if(!navigator.geolocation){status.textContent="Location unavailable; using backyard weather";return;}
- locationPending=true;const requestVersion=version;paintLocation();navigator.geolocation.getCurrentPosition(p=>{
+ if(locationPending)return;if(!navigator.geolocation){status.textContent="Location unavailable; use backyard weather instead.";return;}
+ locationPending=true;const requestVersion=++version;paintLocation();
+ navigator.geolocation.getCurrentPosition(p=>{
   if(requestVersion!==version)return;
   const next={lat:Math.round(p.coords.latitude*10)/10,lon:Math.round(p.coords.longitude*10)/10};
-  locationPending=false;if(!validCoords(next)){paintLocation();return;}
-  coords=next;version++;write("location",coords);wx=[];loading=true;paintLocation();render(true);refresh(true);
- },()=>{if(requestVersion!==version)return;locationPending=false;paintLocation();status.textContent=coords?"Location refresh failed; using saved location":"Location not shared; showing backyard weather";},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+  locationPending=false;if(!validCoords(next)){paintLocation();status.textContent="Location unavailable. Try again or use backyard weather.";return;}
+  coords=next;write("location",coords);wx=[];loading=true;completeWeatherChoice("local");paintLocation();render();refresh(true);
+ },()=>{if(requestVersion!==version)return;locationPending=false;paintLocation();status.textContent="Location not shared. Try again or keep backyard weather.";},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
 }
-button?.addEventListener("click",locate);
-clear?.addEventListener("click",()=>{write("weather-choice",null);coords=null;version++;locationPending=false;write("location",null);wx=[];loading=true;paintLocation();render(true);offerWeather();refresh(true);});
-paintLocation();render(true);refresh();
-// Ask once on the menu, not mid-round. A decline remains respected.
-const weatherPrompt=document.querySelector("#weather-permission"),menu=document.querySelector("#menu-overlay"),allow=document.querySelector("#weather-allow"),skip=document.querySelector("#weather-skip");
-function dismissWeatherPrompt(){weatherPrompt.hidden=true;}
-allow.addEventListener("click",()=>{dismissWeatherPrompt();locate();});
-skip.addEventListener("click",()=>{write("weather-choice","backyard");dismissWeatherPrompt();paintLocation();});
-function offerWeather(){if(!coords&&!read("weather-choice")&&menu.classList.contains("is-active")&&navigator.geolocation){weatherPrompt.hidden=false;allow.focus({preventScroll:true});}}
-const observer=new MutationObserver(offerWeather);observer.observe(menu,{attributes:true,attributeFilter:["class"]});offerWeather();
-if(!coords&&read("weather-choice")==="local"&&navigator.permissions?.query){navigator.permissions.query({name:"geolocation"}).then(p=>{if(p.state==="granted"&&!coords)locate();}).catch(()=>{});}
+function useBackyard(){
+ version++;locationPending=false;coords=null;write("location",null);wx=[];loading=true;completeWeatherChoice("backyard");paintLocation();render();refresh(true);
+}
+function openWeather(){weatherPrompt.hidden=false;paintLocation();if(!allow.disabled)allow.focus({preventScroll:true});else skip.focus({preventScroll:true});}
+function offerWeather(){
+ const betweenRounds=menu.classList.contains("is-active")||score.classList.contains("is-active");
+ settingsButton.disabled=!betweenRounds;
+ if(!promptAnswered&&menu.classList.contains("is-active")&&weatherPrompt.hidden)openWeather();
+}
+allow.addEventListener("click",locate);skip.addEventListener("click",useBackyard);
+settingsButton.addEventListener("click",()=>{if(!settingsButton.disabled)openWeather();});
+const observer=new MutationObserver(offerWeather);observer.observe(menu,{attributes:true,attributeFilter:["class"]});observer.observe(score,{attributes:true,attributeFilter:["class"]});
+paintLocation();render(true);refresh();offerWeather();
 setInterval(()=>{if(!document.hidden)refresh()},300000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
 
