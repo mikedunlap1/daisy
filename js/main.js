@@ -1,7 +1,7 @@
-import { BootScene } from "./scenes/BootScene.js?v=dev1";
-import { MenuScene } from "./scenes/MenuScene.js?v=dev1";
-import { PlayScene } from "./scenes/PlayScene.js?v=dev1";
-import { ScoreScene } from "./scenes/ScoreScene.js?v=dev1";
+import { BootScene } from "./scenes/BootScene.js?v=dev2";
+import { MenuScene } from "./scenes/MenuScene.js?v=dev2";
+import { PlayScene } from "./scenes/PlayScene.js?v=dev2";
+import { ScoreScene } from "./scenes/ScoreScene.js?v=dev2";
 import { GAME } from "./config/game.js";
 
 const config = {
@@ -14,6 +14,7 @@ const config = {
     height: document.querySelector('#game').clientHeight || 540,
     autoCenter: Phaser.Scale.CENTER_BOTH
   },
+  input: { activePointers: 3 },
   physics: {
     default: "arcade",
     arcade: {

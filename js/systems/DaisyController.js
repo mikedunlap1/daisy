@@ -47,7 +47,8 @@ export class DaisyController {
     const d=ball.flightData;
     if(!ball.active||!d||d.caught)return null;
     const air=this.jumpHeight>20&&d.height>35;
-    const s=scaleAt(this.groundY), rx=(air?76:58)*s*this.variant.stats.focus**.35, ry=(air?55:40)*s;
+    const assist=this.scene.cameras.main.height>this.scene.cameras.main.width?1.20:1;
+    const s=scaleAt(this.groundY), rx=(air?76:58)*s*this.variant.stats.focus**.35*assist, ry=(air?55:40)*s*assist;
     const dx=ball.x-this.sprite.x, dy=d.baseY-this.groundY;
     const reachable=air?Math.abs(d.height-this.jumpHeight)<85:d.height<78;
     if(dx*dx/(rx*rx)+dy*dy/(ry*ry)>1||!reachable)return null;

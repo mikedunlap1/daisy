@@ -9,6 +9,10 @@ export class BallPhysicsSystem {
     ball.flightData={height:0,zVelocity:-vy,vx,groundVy,baseY:y,age:0,bounces:0,caught:false,shadow,marker,roll:false};
     ball.setDisplaySize(GAME.render.ballSize,GAME.render.ballSize);return ball;
   }
+  retire(ball){
+    if(!ball?.active||!ball.flightData)return;
+    const d=ball.flightData;d.shadow?.destroy();d.marker?.destroy();ball.destroy();
+  }
   update(delta,park){
     const dt=Math.min(delta,50)/1000;
     for(const ball of [...this.group.getChildren()]){
@@ -27,8 +31,8 @@ export class BallPhysicsSystem {
       ball.setDepth(101+d.baseY);ball.rotation+=d.vx*dt*.022;
       d.shadow.setPosition(ball.x,d.baseY+3).setDepth(99+d.baseY).setScale(scale*(1-clamp(d.height/550,0,.65)),scale).setAlpha(clamp(.36-d.height/800,.1,.36));
       if(d.marker){d.marker.setDepth(98+(d.marker.y)).setAlpha(.45+.22*Math.sin(d.age*8));}
-      if(d.age>GAME.ball.lifeSeconds-3)ball.setAlpha(.65+.35*Math.sin(d.age*12)**2);
-      if(d.age>GAME.ball.lifeSeconds){this.scene.scoreSystem?.miss();d.shadow.destroy();d.marker?.destroy();ball.destroy();}
+      if(d.age>GAME.ball.lifeSeconds-2)ball.setAlpha(.65+.35*Math.sin(d.age*12)**2);
+      if(d.age>GAME.ball.lifeSeconds){this.scene.scoreSystem?.miss();this.retire(ball);}
     }
   }
 }

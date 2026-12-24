@@ -1,12 +1,12 @@
 import { DAISIES } from "../config/daisies.js";
 import { PARKS } from "../config/parks.js";
 import { GAME } from "../config/game.js";
-import { InputSystem } from "../systems/InputSystem.js?v=dev1";
-import { ParallaxSystem } from "../systems/ParallaxSystem.js?v=dev1";
-import { BallPhysicsSystem } from "../systems/BallPhysicsSystem.js?v=dev1";
-import { DaisyController } from "../systems/DaisyController.js?v=dev1";
-import { ThrowSystem } from "../systems/ThrowSystem.js?v=dev1";
-import { CameraSystem } from "../systems/CameraSystem.js?v=dev1";
+import { InputSystem } from "../systems/InputSystem.js?v=dev2";
+import { ParallaxSystem } from "../systems/ParallaxSystem.js?v=dev2";
+import { BallPhysicsSystem } from "../systems/BallPhysicsSystem.js?v=dev2";
+import { DaisyController } from "../systems/DaisyController.js?v=dev2";
+import { ThrowSystem } from "../systems/ThrowSystem.js?v=dev2";
+import { CameraSystem } from "../systems/CameraSystem.js?v=dev2";
 import { ScoreSystem } from "../systems/ScoreSystem.js";
 import { submitScore } from "../data/api.js";
 import { audioSystem } from "../systems/AudioSystem.js";
@@ -37,6 +37,7 @@ export class PlayScene extends Phaser.Scene {
     this.roundMs = GAME.levels.roundSeconds * 1000;
     this.bonusMs = 0;
     this.elapsedMs = 0;
+    this.lastHud = 0;
     this.isEnding = false;
     this.throwSystem.reset(this.time.now);
 
@@ -80,6 +81,8 @@ export class PlayScene extends Phaser.Scene {
     this.isPaused = true;
     this.inputSystem.resetTouch();
     this.inputSystem.keyState.clear();
+    this.inputSystem.resetMotion();
+    this.throwSystem.hide();
     this.pauseStartedAt = performance.now();
     document.querySelector('#pounce-toggle').classList.remove('is-active');
     this.pauseOverlay.classList.add("is-active");
@@ -96,6 +99,7 @@ export class PlayScene extends Phaser.Scene {
     this.pauseOverlay.setAttribute("aria-hidden", "true");
     this.pauseButton.classList.add("is-active");
     this.scene.resume();
+    this.inputSystem.resetMotion();
     document.querySelector('#pounce-toggle').classList.add('is-active');
     audioSystem.setGamePaused(false);
   }
@@ -141,7 +145,7 @@ export class PlayScene extends Phaser.Scene {
     const input = this.inputSystem.getVector();
     this.daisy.update(input, delta, this.inputSystem.consumeJump());
     this.ballSystem.update(delta, this.park);
-    this.throwSystem.update(now, this.balls.countActive(true), this.scoreSystem.level);
+
 
     [...this.balls.getChildren()].forEach((ball) => {
       const result = this.daisy.tryCatch(ball);
@@ -154,8 +158,9 @@ export class PlayScene extends Phaser.Scene {
     });
 
     this.cameraSystem.update(delta);
+    this.throwSystem.update(now, this.balls.countActive(true), this.scoreSystem.level);
     this.parallax.update(this.cameras.main);
-    this.updateHud(Math.max(0, this.roundMs + this.bonusMs - this.elapsedMs));
+    if(!this.lastHud || this.elapsedMs-this.lastHud>90){this.lastHud=this.elapsedMs;this.updateHud(Math.max(0, this.roundMs + this.bonusMs - this.elapsedMs));}
   }
 
   updateHud(remaining = this.roundMs) {
@@ -166,15 +171,15 @@ export class PlayScene extends Phaser.Scene {
   }
 
   showCatchFeedback(x, y, points, air, bonus) {
-    const ring = this.add.circle(x, y, 18, 0xbde841, 0).setStrokeStyle(5, 0xf8ffe0, 0.95).setDepth(100);
+    const ring = this.add.circle(x, y, 18, 0xbde841, 0).setStrokeStyle(5, 0xf8ffe0, 0.95).setDepth(3000);
     const label = this.add.text(x, y - 78, `${air ? "AIR CATCH! " : ""}+${points}${bonus ? " / +2s" : ""}`, {
       fontFamily: "Arial, sans-serif",
-      fontSize: "36px",
+      fontSize: "27px",
       fontStyle: "900",
       color: "#ffffff",
       stroke: "#244224",
       strokeThickness: 6
-    }).setOrigin(0.5).setDepth(101);
+    }).setOrigin(0.5).setDepth(3001);
     this.tweens.add({
       targets: ring,
       radius: 86,

@@ -56,11 +56,14 @@ export const GAME = {
     rollDrag: 0.992,
     stopSpeed: 14,
     spinDecay: 0.982,
-    lifeSeconds: 13
+    lifeSeconds: 5.5
   },
   throws: {
     firstDelay: 650,
-    waveDelay: 1050,
+    waveDelay: 650,
+    windupMs: 320,
+    recycleAfter: 2.5,
+    maxQuietMs: 3000,
     maxActiveBalls: 2,
     chuckitVisibleMs: 1100
   },
@@ -73,6 +76,7 @@ export const GAME = {
   },
   camera: {
     lerp: 0.085,
+    bankRadians: 0.045,
     leadX: 170,
     leadY: 36,
     zoomFast: 1.0,
@@ -80,7 +84,7 @@ export const GAME = {
     startSide: "right"
   },
   controls: {
-    touchStickRadius: 55,
+    touchStickRadius: 42,
     ignoreTopPixels: 92
   },
   render: {

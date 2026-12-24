@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="./css/hud.css?v=20260718-1">
     <link rel="stylesheet" href="./css/game-overlay.css?v=20260802-2">
     <link rel="stylesheet" href="./css/dev-arcade.css?v=1">
+    <link rel="stylesheet" href="./css/portrait.css?v=2">
   </head>
   <body>
     <main id="app-shell">
@@ -25,7 +26,7 @@
             <p class="eyebrow">Home Field Edition 171</p>
             <h1>DAISY<br><em>BALL CHASE</em></h1>
             <p class="lede"><span>Read the bounce. Time your pounce.</span><span>Chain catches for combos and bonus time.</span></p>
-            <p class="mobile-landscape-note">Playing on a phone? Best experienced in landscape.</p>
+            <p class="mobile-landscape-note">Built for portrait. Drag to steer or enable tilt.</p>
           </div>
 
           <div class="menu-daisy" aria-hidden="true">
@@ -101,6 +102,9 @@
         </div>
       </section>
 
+      <div id="throw-callout" class="throw-callout" aria-hidden="true"></div>
+      <div id="throw-launcher" class="throw-launcher" aria-hidden="true"><img src="./assets/props/chuckit.png" alt=""></div>
+      <button id="motion-toggle" class="motion-toggle" type="button">Tilt: off</button>
       <div id="touch-stick" class="touch-stick" aria-hidden="true">
         <div class="touch-stick__nub"></div>
       </div>
@@ -111,6 +115,6 @@
     </main>
 
     <script src="./js/vendor/phaser.min.js"></script>
-    <script type="module" src="./js/main.js?v=dev1"></script>
+    <script type="module" src="./js/main.js?v=dev2"></script>
   </body>
 </html>

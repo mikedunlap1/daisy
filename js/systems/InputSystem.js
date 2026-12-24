@@ -18,6 +18,12 @@ export class InputSystem {
 
   attach(scene) {
     this.scene = scene;
+    this.motion = {enabled:false,neutral:null,x:0,y:0,last:0};
+    this.motionButton=document.querySelector('#motion-toggle');
+    this.onMotionClick=()=>this.toggleMotion();
+    this.motionButton?.addEventListener('click',this.onMotionClick);
+    this.motionButton?.classList.toggle('is-active',Boolean(window.DeviceOrientationEvent)&&window.matchMedia('(pointer: coarse)').matches);
+    this.onOrientation=(e)=>this.readMotion(e);
     this.keys = scene.input.keyboard.addKeys({
       up: "UP",
       down: "DOWN",
@@ -58,7 +64,7 @@ export class InputSystem {
 
     window.addEventListener("keydown", this.onKeyDown, { passive: false });
     window.addEventListener("keyup", this.onKeyUp);
-    this.onWindowBlur = () => this.keyState.clear();
+    this.onWindowBlur = () => {this.keyState.clear();this.resetTouch();this.resetMotion();};
     window.addEventListener("blur", this.onWindowBlur);
 
     this.onPointerDown = (pointer) => {
@@ -71,8 +77,7 @@ export class InputSystem {
       this.touchDragged = false;
       this.tapTarget = scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
       this.stick?.classList.add("is-active");
-      this.stick?.style.setProperty("left", `${Math.max(18, pointer.x - 56)}px`);
-      this.stick?.style.setProperty("bottom", `${Math.max(18, window.innerHeight - pointer.y - 56)}px`);
+      this.stick?.classList.add('engaged');
     };
 
     this.onPointerMove = (pointer) => {
@@ -113,12 +118,16 @@ export class InputSystem {
       this.vector.set(0, 0);
       if (!preserveTapTarget) this.tapTarget = null;
       this.nub?.style.setProperty("transform", "translate(-50%, -50%)");
-      this.stick?.classList.remove("is-active");
+      this.stick?.classList.remove("is-active","engaged");
   }
 
   destroy() {
     if (!this.scene) return;
     this.pounceButton?.removeEventListener("pointerdown", this.onPounce);
+    this.motionButton?.removeEventListener('click',this.onMotionClick);
+    this.motionButton?.classList.remove('is-active');
+    if(this.motionButton)this.motionButton.textContent='Tilt: off';
+    window.removeEventListener('deviceorientation',this.onOrientation);
     this.scene.input.off("pointerdown", this.onPointerDown);
     this.scene.input.off("pointermove", this.onPointerMove);
     this.scene.input.off("pointerup", this.onPointerUp);
@@ -141,7 +150,8 @@ export class InputSystem {
     const x = (left ? -1 : 0) + (right ? 1 : 0);
     const y = (up ? -1 : 0) + (down ? 1 : 0);
     const keyboard = new Phaser.Math.Vector2(x, y);
-    if (keyboard.lengthSq() > 0) return keyboard.normalize();
+    if (keyboard.lengthSq() > 0) return this.screenToWorld(keyboard.normalize());
+    if(this.touchDragged&&this.pointerId!==null)return this.screenToWorld(this.vector.clone());
     if (this.tapTarget && this.scene?.daisy?.sprite) {
       const daisy = this.scene.daisy.sprite;
       const direction = new Phaser.Math.Vector2(this.tapTarget.x - daisy.x, this.tapTarget.y - this.scene.daisy.groundY);
@@ -151,7 +161,32 @@ export class InputSystem {
         return direction.normalize();
       }
     }
-    return this.vector.clone();
+    if(this.motion?.enabled && performance.now()-this.motion.last<500)return this.screenToWorld(new Phaser.Math.Vector2(this.motion.x,this.motion.y));
+    return this.screenToWorld(this.vector.clone());
+  }
+  screenToWorld(v){return v.rotate(-(this.scene?.cameras.main.rotation||0));}
+  resetMotion(){if(!this.motion)return;this.motion.neutral=null;this.motion.x=0;this.motion.y=0;this.motion.last=0;}
+  async toggleMotion(){
+    const m=this.motion,button=this.motionButton;if(!m||!button)return;
+    if(m.enabled){m.enabled=false;window.removeEventListener('deviceorientation',this.onOrientation);this.resetMotion();button.textContent='Tilt: off';return;}
+    try{
+      const API=window.DeviceOrientationEvent;
+      if(!API)throw Error('unavailable');
+      if(typeof API.requestPermission==='function'&&await API.requestPermission()!=='granted')throw Error('denied');
+      if(!this.scene)return;
+      this.resetTouch();this.resetMotion();m.enabled=true;
+      window.addEventListener('deviceorientation',this.onOrientation);
+      button.textContent='Tilt: calibrating';
+    }catch(e){button.textContent='Tilt unavailable';}
+  }
+  readMotion(e){
+    const m=this.motion;if(!m?.enabled||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+    const angle=screen.orientation?.angle??window.orientation??0;
+    if(!m.neutral||m.neutral.angle!==angle){m.neutral={beta:e.beta,gamma:e.gamma,angle};m.x=0;m.y=0;this.motionButton.textContent='Tilt: on';}
+    const axis=n=>Math.sign(n)*Math.min(1,Math.max(0,(Math.abs(n)-4)/19));
+    const raw=new Phaser.Math.Vector2(axis(e.gamma-m.neutral.gamma),axis(e.beta-m.neutral.beta)).rotate(-angle*Math.PI/180);
+    if(raw.length()>1)raw.normalize();
+    m.x+=(raw.x-m.x)*.22;m.y+=(raw.y-m.y)*.22;m.last=performance.now();
   }
 
   consumeJump() {

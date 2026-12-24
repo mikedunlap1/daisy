@@ -16,3 +16,8 @@
 ## Acceptance criteria
 - Portrait gameplay on a real iPhone: no cropped launcher, no prolonged idle periods, no overlapping controls, no required motion permission, and stable movement across refresh rates.
 - Test touch, rotation/resize, pause/resume, camera bounds, and ball catch/miss lifecycle before merging to production.
+
+## Implementation guardrails
+- Upgrade the existing Phaser 3 architecture in place. No engine or codebase rewrite without explicit approval.
+- Selected camera approach: smooth follow with modest directional banking, upright DOM HUD, and portrait-first framing; do not attempt full 360-degree orbit with flat art.
+- Motion steering is optional and off by default. Keep drag/tap and keyboard fallback.
