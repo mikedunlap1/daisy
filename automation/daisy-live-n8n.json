@@ -1,0 +1,253 @@
+{
+  "name": "Daisy Live — cached RSS and sports",
+  "active": false,
+  "nodes": [
+    {
+      "id": "timer",
+      "name": "Every 30 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "hn",
+      "name": "Tech RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        -200
+      ],
+      "parameters": {
+        "url": "https://news.ycombinator.com/rss",
+        "options": {}
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "nasa",
+      "name": "Science RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "url": "https://www.jpl.nasa.gov/feeds/news/",
+        "options": {}
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "sports",
+      "name": "Recent NFL results",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        200
+      ],
+      "parameters": {
+        "url": "https://www.thesportsdb.com/api/v1/json/123/eventspastleague.php?id=4391",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "merge",
+      "name": "Merge feeds",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      }
+    },
+    {
+      "id": "cache",
+      "name": "Normalize and cache",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const state=$getWorkflowStaticData('global');const rows=$input.all().map(i=>i.json);const stamp=Date.now();const fresh=[];for(const r of rows){if(r.title&&r.link&&/^https:\\/\\//i.test(r.link)){const dt=Date.parse(r.isoDate||r.pubDate||'');if(Number.isFinite(dt)&&stamp-dt>259200000)continue;fresh.push({kind:/nasa\\.gov/i.test(r.link)?'SCIENCE':'TECH',text:String(r.title).replace(/\\s+/g,' ').slice(0,100),url:r.link,source:/nasa\\.gov/i.test(r.link)?'NASA':'Hacker News',fetchedAt:stamp});}for(const e of Array.isArray(r.events)?r.events:[]){if(e.intHomeScore==null||e.intAwayScore==null||!e.strHomeTeam||!e.strAwayTeam)continue;const dt=Date.parse(e.dateEvent);if(!Number.isFinite(dt)||dt>stamp||stamp-dt>604800000)continue;fresh.push({kind:'SPORTS',text:(e.strLeague+' '+e.strAwayTeam+' '+e.intAwayScore+' – '+e.strHomeTeam+' '+e.intHomeScore+' · '+e.dateEvent).slice(0,100),url:'https://www.thesportsdb.com/event/'+e.idEvent,source:'TheSportsDB — recent results',fetchedAt:stamp});}}const items=[];for(const kind of ['TECH','SCIENCE','SPORTS','NEWS','MARKET']){const batch=fresh.filter(x=>x.kind===kind);const pool=batch.length?batch:(state.feed?.items||[]).filter(x=>x.kind===kind&&stamp-x.fetchedAt<7200000);const seen=new Set();for(const x of pool){if(seen.has(x.text))continue;seen.add(x.text);items.push(x);if(seen.size===5)break;}}if(items.length)state.feed={updatedAt:new Date().toISOString(),items};return [{json:{count:items.length}}];"
+      }
+    },
+    {
+      "id": "get",
+      "name": "Read-only feed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        440
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "daisy-live-v1",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://daisy-dev.onrender.com"
+        }
+      },
+      "webhookId": "daisy-live-v1"
+    },
+    {
+      "id": "read",
+      "name": "Read cached snapshot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        440
+      ],
+      "parameters": {
+        "jsCode": "const f=$getWorkflowStaticData('global').feed||{updatedAt:null,items:[]};return [{json:{updatedAt:f.updatedAt,items:f.items.filter(x=>Date.now()-x.fetchedAt<7200000).map(({fetchedAt,...x})=>x)}}];"
+      }
+    },
+    {
+      "id": "respond",
+      "name": "Return JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        440
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "public, max-age=900"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 30 minutes": {
+      "main": [
+        [
+          {
+            "node": "Tech RSS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Science RSS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Recent NFL results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tech RSS": {
+      "main": [
+        [
+          {
+            "node": "Merge feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Science RSS": {
+      "main": [
+        [
+          {
+            "node": "Merge feeds",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Recent NFL results": {
+      "main": [
+        [
+          {
+            "node": "Merge feeds",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge feeds": {
+      "main": [
+        [
+          {
+            "node": "Normalize and cache",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read-only feed": {
+      "main": [
+        [
+          {
+            "node": "Read cached snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read cached snapshot": {
+      "main": [
+        [
+          {
+            "node": "Return JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {}
+}
