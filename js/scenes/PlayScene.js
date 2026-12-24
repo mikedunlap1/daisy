@@ -1,12 +1,13 @@
 import { DAISIES } from "../config/daisies.js";
 import { PARKS } from "../config/parks.js";
 import { GAME } from "../config/game.js";
-import { InputSystem } from "../systems/InputSystem.js?v=dev3";
-import { ParallaxSystem } from "../systems/ParallaxSystem.js?v=dev3";
-import { BallPhysicsSystem } from "../systems/BallPhysicsSystem.js?v=dev3";
-import { DaisyController } from "../systems/DaisyController.js?v=dev3";
-import { ThrowSystem } from "../systems/ThrowSystem.js?v=dev3";
-import { CameraSystem } from "../systems/CameraSystem.js?v=dev3";
+import { TerrainSystem } from "../systems/TerrainSystem.js?v=dev4";
+import { InputSystem } from "../systems/InputSystem.js?v=dev4";
+import { ParallaxSystem } from "../systems/ParallaxSystem.js?v=dev4";
+import { BallPhysicsSystem } from "../systems/BallPhysicsSystem.js?v=dev4";
+import { DaisyController } from "../systems/DaisyController.js?v=dev4";
+import { ThrowSystem } from "../systems/ThrowSystem.js?v=dev4";
+import { CameraSystem } from "../systems/CameraSystem.js?v=dev4";
 import { ScoreSystem } from "../systems/ScoreSystem.js";
 import { submitScore } from "../data/api.js";
 import { audioSystem } from "../systems/AudioSystem.js";
@@ -25,7 +26,9 @@ export class PlayScene extends Phaser.Scene {
     this.variant = DAISIES.find((daisy) => daisy.id === this.dataFromMenu.daisyId) || DAISIES[0];
     this.physics.world.setBounds(0, 0, GAME.world.width, GAME.world.height);
 
+    this.terrain = new TerrainSystem(this.park);
     this.parallax = new ParallaxSystem(this, this.park, GAME.world);
+    if(new URLSearchParams(window.location.search).has("terrain"))this.terrain.debug(this);
     this.balls = this.physics.add.group();
     this.ballSystem = new BallPhysicsSystem(this, this.balls);
     this.daisy = new DaisyController(this, this.variant);

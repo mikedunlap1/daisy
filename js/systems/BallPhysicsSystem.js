@@ -17,9 +17,16 @@ export class BallPhysicsSystem {
     const dt=Math.min(delta,50)/1000;
     for(const ball of [...this.group.getChildren()]){
       const d=ball.flightData;if(!d||!ball.active)continue;
-      d.age+=dt;ball.x+=d.vx*dt;d.baseY+=d.groundVy*dt;
+      d.age+=dt;const oldX=ball.x,oldY=d.baseY;ball.x+=d.vx*dt;d.baseY+=d.groundVy*dt;
       if(ball.x<22||ball.x>GAME.world.width-22){ball.x=clamp(ball.x,22,GAME.world.width-22);d.vx*=-.72;}
-      if(d.baseY<GAME.world.floorMinY||d.baseY>GAME.world.floorMaxY){d.baseY=clamp(d.baseY,GAME.world.floorMinY,GAME.world.floorMaxY);d.groundVy*=-.65;}
+      const terrain=this.scene.terrain,bounds=terrain.boundsAt(ball.x,4);
+      if(d.baseY<bounds.min||d.baseY>bounds.max){d.baseY=clamp(d.baseY,bounds.min,bounds.max);d.groundVy*=-.65;}
+      if((d.roll||d.height<18)&&terrain.isBlocked(ball.x,d.baseY,3)){
+        const point=terrain.resolve(oldX,oldY,ball.x,d.baseY,22,3);
+        if(Math.abs(point.x-ball.x)>.1)d.vx*=-.72;
+        if(Math.abs(point.y-d.baseY)>.1)d.groundVy*=-.72;
+        ball.x=point.x;d.baseY=point.y;
+      }
       if(!d.roll){d.height+=d.zVelocity*dt;d.zVelocity-=GAME.ball.gravity*dt;
         if(d.height<=0){d.height=0;d.zVelocity=Math.abs(d.zVelocity)*GAME.ball.bounceDamping;d.vx*=.84;d.groundVy*=.84;d.bounces++;
           if(d.bounces===1){d.marker?.destroy();d.marker=null;}

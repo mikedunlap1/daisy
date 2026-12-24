@@ -1,5 +1,6 @@
 import { PARKS } from "../config/parks.js";
 import { GAME } from "../config/game.js";
+import { BACKYARD_TERRAIN } from "../config/backyardTerrain.js";
 
 const W = GAME.world.width;
 const H = GAME.world.height;
@@ -19,7 +20,7 @@ export class BootScene extends Phaser.Scene {
 
   create() {
     this.createParkTextures();
-    this.createMailboxOccluder();
+    this.createTerrainOccluders();
     this.createPropTextures();
     this.createDaisyAnimations();
     document.querySelector("#boot-fill").style.width = "100%";
@@ -42,24 +43,28 @@ export class BootScene extends Phaser.Scene {
     });
   }
 
-  createMailboxOccluder() {
+  createTerrainOccluders() {
     const image=this.textures.get("backyard-171-wide")?.getSourceImage();
     if(!image)return;
-    // Match the exact image fit used by drawParkLayer. Silhouette traced from
-    // the original 2172x724 art; transparent pixels expose Daisy around the post.
-    const scale=Math.max(W/image.width,H/image.height);
-    const ox=(W-image.width*scale)/2,oy=(H-image.height*scale)/2;
-    const bounds={x:2049,y:403,w:66,h:114};
-    const canvas=document.createElement("canvas");canvas.width=bounds.w;canvas.height=bounds.h;
-    const ctx=canvas.getContext("2d");ctx.save();ctx.translate(-bounds.x,-bounds.y);
-    const outline=[[2053,420],[2059,416],[2065,416],[2065,407],[2075,406],[2076,416],[2099,415],[2106,419],[2110,426],[2111,441],[2091,445],[2089,456],[2090,505],[2087,512],[2075,514],[2072,506],[2072,455],[2068,448],[2054,443]];
-    ctx.beginPath();outline.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.clip();
-    ctx.drawImage(image,0,0,2172,724);
-    ctx.fillStyle="rgba(255,174,77,.12)";ctx.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);
-    ctx.globalCompositeOperation="screen";ctx.fillStyle="rgba(255,224,177,.14)";ctx.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);
-    ctx.restore();
-    this.textures.addCanvas("backyard-mailbox-occluder",canvas);
-    this.registry.set("mailboxOccluder",{x:ox+bounds.x*scale,y:oy+bounds.y*scale,w:bounds.w*scale,h:bounds.h*scale,baseY:oy+512*scale});
+    const cfg=BACKYARD_TERRAIN,scale=Math.max(W/cfg.sourceWidth,H/cfg.sourceHeight);
+    const ox=(W-cfg.sourceWidth*scale)/2,oy=(H-cfg.sourceHeight*scale)/2;
+    const entries=[];
+    for(const prop of cfg.props){
+      const xs=prop.outline.map(p=>p[0]),ys=prop.outline.map(p=>p[1]);
+      const x=Math.floor(ox+Math.min(...xs)*scale),y=Math.floor(oy+Math.min(...ys)*scale);
+      const w=Math.ceil(ox+Math.max(...xs)*scale)-x+1,h=Math.ceil(oy+Math.max(...ys)*scale)-y+1;
+      const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
+      const ctx=canvas.getContext("2d");ctx.save();
+      ctx.beginPath();prop.outline.forEach(([px,py],i)=>{const wx=ox+px*scale-x,wy=oy+py*scale-y;i?ctx.lineTo(wx,wy):ctx.moveTo(wx,wy);});ctx.closePath();ctx.clip();
+      // Copy the matching already-graded world pixels; no replacement art.
+      const background=this.textures.get("park-backyard-sky").getSourceImage();
+      ctx.drawImage(background,-x,-y);
+      ctx.globalCompositeOperation="screen";ctx.fillStyle="rgba(255,224,177,.14)";ctx.fillRect(0,0,w,h);
+      ctx.restore();
+      const key="backyard-occluder-"+prop.id;this.textures.addCanvas(key,canvas);
+      entries.push({key,x,y,baseY:oy+prop.base[1]*scale});
+    }
+    this.registry.set("terrainOccluders",entries);
   }
 
   createPropTextures() {
@@ -150,14 +155,12 @@ function drawParkLayer(ctx, layer, skyTop, seed, backyardImage) {
     ctx.drawImage(backyardImage, dx, dy, drawW, drawH);
     ctx.fillStyle = "rgba(255, 174, 77, .12)";
     ctx.fillRect(0, 0, W, H);
-    return;
-  }
-
-  if (backyardImage && layer === "near") {
     ctx.fillStyle = "rgba(29, 43, 23, .18)";
     ctx.fillRect(0, 610, W, H - 610);
     return;
   }
+
+  if (backyardImage && layer === "near") return;
 
   if (backyardImage && layer === "foreground") {
     ctx.fillStyle = "rgba(20, 27, 18, .24)";

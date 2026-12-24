@@ -25,3 +25,5 @@
 - Throws must encourage pursuit: aim away from Daisy's current location and award a catch only after actual ground movement since launch. No camping for points.
 - Use source-art silhouettes as depth-sorted occluders (mailbox first); avoid artificial rectangles or redrawing the original scene.
 - One balanced Daisy on the start screen for now. Retain variant data for future modes.
+
+- Terrain geometry lives in js/config/backyardTerrain.js, in original source-art coordinates. Use shared terrain queries for Daisy movement, ball bounces and throw landing targets. Respect the grass edge and object footprints; keep source-art foreground masks depth-sorted at their ground contact points. Append ?terrain=1 to show development geometry.

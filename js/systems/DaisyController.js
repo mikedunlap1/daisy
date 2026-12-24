@@ -26,8 +26,10 @@ export class DaisyController {
     }
     const previousX=this.sprite.x,previousY=this.groundY;
     const depthScale=scaleAt(this.groundY);
-    this.sprite.x=clamp(this.sprite.x+this.velocity.x*dt*depthScale,55,GAME.world.width-55);
-    this.groundY=clamp(this.groundY+this.velocity.y*dt*depthScale,GAME.world.floorMinY,GAME.world.floorMaxY);
+    const next=this.scene.terrain.resolve(previousX,previousY,previousX+this.velocity.x*dt*depthScale,previousY+this.velocity.y*dt*depthScale);
+    this.sprite.x=next.x;this.groundY=next.y;
+    if(Math.abs(next.x-previousX)<.1)this.velocity.x=0;
+    if(Math.abs(next.y-previousY)<.1)this.velocity.y=0;
     this.totalTravel+=Math.hypot(this.sprite.x-previousX,this.groundY-previousY);
     this.sprite.y=this.groundY-this.jumpHeight*.65;
     this.sprite.setDisplaySize(GAME.render.daisyWidth*depthScale,GAME.render.daisyHeight*depthScale);

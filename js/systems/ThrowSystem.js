@@ -43,25 +43,27 @@ export class ThrowSystem {
     const l=Math.min(view.left,view.right),r=Math.max(view.left,view.right);
     const easy=d.stamina<.35||this.scene.scoreSystem.streak===0;
     const gap=(easy?105:130)+Math.min(35,(level-1)*9);
-    const minX=l+12,maxX=Math.max(minX,r-12), minY=GAME.world.floorMinY+12,maxY=GAME.world.floorMaxY-30;
+    const minX=l+12,maxX=Math.max(minX,r-12), terrain=this.scene.terrain;
     // Prefer a throw on the same side as its landing point, away from Daisy.
     // The reachable target must require pursuit even when the player is idle.
     const positions=[];
     for(const sign of [-1,1]){
       for(const ySign of [-1,1]){
         const tx=clamp(d.sprite.x+sign*(gap+seed[0]*18),minX,maxX);
-        const ty=clamp(d.groundY+ySign*(65+seed[1]*22),minY,maxY);
-        const distance=Math.hypot(tx-d.sprite.x,ty-d.groundY);
-        const forward=(tx-d.sprite.x)*d.velocity.x+(ty-d.groundY)*d.velocity.y;
+        const landing=terrain.landingPoint(tx,d.groundY+ySign*(65+seed[1]*22));
+        const ty=landing.y;
+        if(landing.x<minX||landing.x>maxX)continue;
+        const distance=Math.hypot(landing.x-d.sprite.x,ty-d.groundY);
+        const forward=(landing.x-d.sprite.x)*d.velocity.x+(ty-d.groundY)*d.velocity.y;
         const preferred=sign===(side==="left"?-1:1)?12:0;
-        positions.push({tx,ty,sign,distance,rank:distance+preferred+clamp(forward/2500,-24,24)+seed[2]*ySign*8});
+        positions.push({tx:landing.x,ty,sign,distance,rank:distance+preferred+clamp(forward/2500,-24,24)+seed[2]*ySign*8});
       }
     }
     const eligible=positions.filter(p=>p.distance>=95);
-    const p=(eligible.length?eligible:positions).sort((a,b)=>b.rank-a.rank)[0];
+    const p=(eligible.length?eligible:positions).sort((a,b)=>b.rank-a.rank)[0]||{tx:clamp(d.sprite.x,minX,maxX),ty:terrain.landingPoint(clamp(d.sprite.x,minX,maxX),d.groundY).y,sign:side==="left"?-1:1};
     const targetX=p.tx,targetY=p.ty,actualSide=p.sign<0?"left":"right";
     const x=actualSide==="left"?l:r;
-    const y=clamp(targetY+seed[2]*22,minY,maxY);
+    const y=terrain.clampPoint(x,targetY+seed[2]*22,22,8).y;
     const vz=easy?560:Math.min(700,600+level*14),t=2*vz/GAME.ball.gravity;
     return {side:actualSide,x,y,vx:(targetX-x)/t,vy:-vz,groundVy:(targetY-y)/t,landingX:targetX,landingY:targetY};
   }

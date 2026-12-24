@@ -1,7 +1,7 @@
-import { BootScene } from "./scenes/BootScene.js?v=dev3";
-import { MenuScene } from "./scenes/MenuScene.js?v=dev3";
-import { PlayScene } from "./scenes/PlayScene.js?v=dev3";
-import { ScoreScene } from "./scenes/ScoreScene.js?v=dev3";
+import { BootScene } from "./scenes/BootScene.js?v=dev4";
+import { MenuScene } from "./scenes/MenuScene.js?v=dev4";
+import { PlayScene } from "./scenes/PlayScene.js?v=dev4";
+import { ScoreScene } from "./scenes/ScoreScene.js?v=dev4";
 import { GAME } from "./config/game.js";
 
 const config = {

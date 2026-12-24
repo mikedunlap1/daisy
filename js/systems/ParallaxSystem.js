@@ -21,9 +21,10 @@ export class ParallaxSystem {
       if (name === "foreground") image.setAlpha(0.45);
       this.layers.push({ name, image });
     });
-    const mailbox=this.scene.registry.get("mailboxOccluder");
-    if(this.park.id==="backyard"&&mailbox&&this.scene.textures.exists("backyard-mailbox-occluder")){
-      this.scene.add.image(mailbox.x,mailbox.y,"backyard-mailbox-occluder").setOrigin(0,0).setDisplaySize(mailbox.w,mailbox.h).setScrollFactor(1).setDepth(100+mailbox.baseY+.5);
+    if(this.park.id==="backyard"){
+      for(const prop of this.scene.registry.get("terrainOccluders")||[]){
+        this.scene.add.image(prop.x,prop.y,prop.key).setOrigin(0,0).setScrollFactor(1).setDepth(100+prop.baseY+.5);
+      }
     }
   }
 
