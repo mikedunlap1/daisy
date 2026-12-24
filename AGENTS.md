@@ -1,0 +1,18 @@
+# Daisy Game — development instructions
+
+## Product priorities
+- Design portrait-first for iPhone Safari, with desktop and landscape as secondary layouts. Never require rotating the phone to play. Respect safe areas, browser viewport changes, and touch target sizes.
+- Keep production (`main`, `daisy-dog`) untouched during experiments; implement and test on `daisy-dev` first.
+- Preserve Daisy's recognizable black-and-white directional sprite and the gritty, semi-realistic cartoon backyard aesthetic; improve assets rather than replacing them with generic placeholders.
+- Prioritize responsive controls, satisfying ball physics, clear on-screen action, and replayability before additional features.
+- Intelligent ball director: ensure a reachable ball is available, prevent long inactive periods, keep the launcher and landing cues visible, adapt throw placement and difficulty to the player's movement and performance.
+
+## Proposed camera and input experiments
+- Default to accessible touch steering and a pounce button; explore optional accelerometer/gyroscope steering with explicit permission, neutral-position calibration, dead zone, smoothing, sensitivity settings, and touch fallback.
+- Prototype a smooth heading-aware follow camera with limited banking; preserve upright HUD and readable controls. Avoid disorienting camera rotation and keep Daisy plus the next catchable ball framed.
+- A genuine 360-degree orbit requires a perspective-correct scene, not rotating the existing painted backyard image; evaluate a separate 3D prototype before committing to a renderer migration.
+- These motion and camera ideas are experiments, not mandatory features until mobile playtesting validates them.
+
+## Acceptance criteria
+- Portrait gameplay on a real iPhone: no cropped launcher, no prolonged idle periods, no overlapping controls, no required motion permission, and stable movement across refresh rates.
+- Test touch, rotation/resize, pause/resume, camera bounds, and ball catch/miss lifecycle before merging to production.
