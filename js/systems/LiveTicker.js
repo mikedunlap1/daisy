@@ -56,14 +56,17 @@ function show(i){
  if(!track||!items.length)return;index=(i+items.length)%items.length;const item=items[index];lastKey=item.kind+item.text;
  const url=link(item.url),el=document.createElement(url?"a":"span");el.className="live-item";el.dataset.kind=item.kind;
  if(url){el.href=url;el.target="_blank";el.rel="noopener noreferrer";el.title=item.source||item.kind;}
- const tag=document.createElement("b");tag.textContent=item.kind;const msg=document.createElement("span");msg.className="live-message";msg.textContent=trim(item.text);el.append(tag,msg);track.replaceChildren(el);
+ const tag=document.createElement("b");tag.className="live-category";tag.textContent=item.kind;
+ const viewport=document.createElement("span");viewport.className="live-message-window";
+ const msg=document.createElement("span");msg.className="live-message";msg.textContent=trim(item.text);
+ viewport.append(msg);el.append(tag,viewport);track.replaceChildren(el);
  clearTimeout(advanceTimer);
  // Hold short headlines still. Only pan text that cannot fit the available width.
- requestAnimationFrame(()=>{if(track.firstChild!==el)return;const overflow=Math.max(0,msg.scrollWidth-msg.clientWidth);if(overflow>2){msg.classList.add("overflowing");msg.style.setProperty("--pan",(-overflow)+"px");msg.style.setProperty("--pan-time",Math.max(2.5,overflow/22)+"s");}advanceTimer=setTimeout(()=>show(index+1),overflow>2?Math.max(7500,4500+overflow/22*1000):6500);});
+ requestAnimationFrame(()=>{if(track.firstChild!==el)return;const overflow=Math.max(0,Math.ceil(msg.scrollWidth-viewport.clientWidth));if(overflow>2){msg.classList.add("overflowing");msg.style.setProperty("--pan",(-overflow)+"px");msg.style.setProperty("--pan-time",Math.max(2.5,overflow/22)+"s");}advanceTimer=setTimeout(()=>show(index+1),overflow>2?Math.max(7500,4500+overflow/22*1000):6500);});
 }
 function render(force=false){
  if(!track)return;items=makeItems();
- const first=wx[0];weatherBadge.textContent=first?.badge?(first.location==="Near you"?"LOCAL ":"YARD ")+first.badge:(loading?"WX …":"WX —");weatherBadge.title=first?.text||"Weather";
+ const first=wx[0];weatherBadge.textContent=first?.badge?(first.location==="Near you"?"":"YARD ")+first.badge:(loading?"WX …":"WX —");weatherBadge.title=first?.text||"Weather";weatherBadge.setAttribute("aria-label",first?.text||"Weather unavailable");
  const keep=items.findIndex(x=>x.kind+x.text===lastKey);if(force||keep<0||!track.firstChild)show(force?0:Math.max(0,keep));else index=keep;
 }
 function paintLocation(){button.textContent=locationPending?"Locating…":coords?"Refresh local weather":"Use my location";button.disabled=locationPending;clear.hidden=!coords;status.textContent=locationPending?"Requesting location…":coords?(loading?"Loading local weather…":wx[0]?.location==="Near you"?"Local weather enabled":"Local forecast unavailable"):"Showing backyard weather";}
@@ -96,3 +99,5 @@ paintLocation();render(true);refresh();
 if(!coords&&navigator.permissions?.query){navigator.permissions.query({name:"geolocation"}).then(p=>{if(p.state==="granted"&&!coords)locate();}).catch(()=>{});}
 setInterval(()=>{if(!document.hidden)refresh()},TTL);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+
+let resizeTimer;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(items.length)show(index);},120);});
