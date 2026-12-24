@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="./css/dev-arcade.css?v=1">
     <link rel="stylesheet" href="./css/portrait.css?v=3">
     <link rel="stylesheet" href="./css/arcade-controls.css?v=5">
-  </head>
+  <link rel="stylesheet" href="./css/daisy-live.css?v=1"></head>
   <body>
     <main id="app-shell">
       <div id="game"></div>
@@ -50,7 +50,7 @@
             </fieldset>
             <p id="mode-instructions" class="field-instructions">Drag to steer. Pounce to jump. Chase the landing ring.</p>
 
-            <button id="start-game" class="primary-action" type="button">Start Chasing <span aria-hidden="true">&#8599;</span></button>
+            <div class="live-location"><button id="live-locate" type="button">Local weather</button><small id="live-status">Optional location access</small></div><button id="start-game" class="primary-action" type="button">Start Chasing <span aria-hidden="true">&#8599;</span></button>
           </aside>
         </div>
       </section>
@@ -122,9 +122,9 @@
       <button id="pounce-toggle" class="pounce-toggle" type="button" aria-label="Pounce"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 13 6-7 6 7m-12 5 6-7 6 7" stroke-width="2.5"/></svg><span>POUNCE</span></button>
       <button id="pause-toggle" class="pause-toggle arcade-icon" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14" stroke-width="3"/></svg></button>
       <button id="mute-toggle" class="mute-toggle arcade-icon" type="button" aria-label="Unmute" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-on" d="M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/><path class="sound-off" d="m16 9 5 6m0-6-5 6"/></svg></button>
-    </main>
+<aside class="daisy-live" aria-label="Daisy Live ticker"><strong class="live-brand">● DAISY LIVE</strong><div class="live-window"><div id="live-track" class="live-track"><span>DAISY · Backyard operations underway</span></div></div></aside></main>
 
     <script src="./js/vendor/phaser.min.js"></script>
     <script type="module" src="./js/main.js?v=dev5"></script>
-  </body>
+  <script type="module" src="./js/systems/LiveTicker.js?v=1"></script></body>
 </html>
