@@ -22,8 +22,9 @@ export class ThrowSystem {
       if(!useful.includes(b)&&f.age>cfg.recycleAfter){this.ballSystem.retire(b);}
     }
     if(this.pending){
-      this.placeLauncher(this.plan(level,this.pending.side));
-      if(now>=this.pending.at){const plan=this.plan(level,this.pending.side);this.release(plan);this.pending=null;this.lastThrow=now;this.nextThrowAt=now+cfg.waveDelay;}
+      this.launcher?.classList.add("ready");
+      this.placeLauncher(this.plan(level,this.pending.side,this.pending.seed));
+      if(now>=this.pending.at){const plan=this.plan(level,this.pending.side,this.pending.seed);this.release(plan);this.pending=null;this.lastThrow=now;this.nextThrowAt=now+cfg.waveDelay;}
       return;
     }
     if(now<this.nextThrowAt)return;
@@ -33,11 +34,11 @@ export class ThrowSystem {
     if(useful.length&&now-this.lastThrow<Math.max(1600,2500-level*170))return;
     if(useful.length>=Math.min(cap,level>=3?2:1)&&now-this.lastThrow<cfg.maxQuietMs)return;
     const side=d.sprite.x<(view.left+view.right)/2?"right":"left";
-    this.pending={side,at:now+cfg.windupMs};this.placeLauncher(this.plan(level,side));
+    this.pending={side,at:now+cfg.windupMs,seed:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1]};this.placeLauncher(this.plan(level,side,this.pending.seed));
     this.launcher?.classList.remove("swing");this.launcher?.classList.add("ready");
     if(this.callout){this.callout.textContent=side==="left"?"BALL INCOMING  ‹":"BALL INCOMING  ›";this.callout.classList.add("is-active");}
   }
-  plan(level,side){
+  plan(level,side,seed=[0,0,0]){
     const d=this.scene.daisy, camera=this.scene.cameraSystem, view=camera.safeView(48);
     const l=Math.min(view.left,view.right),r=Math.max(view.left,view.right);
     const x=side==="left"?l:r;
@@ -46,10 +47,10 @@ export class ThrowSystem {
     const travel=clamp((r-l)*.30,44,135);
     const leadX=clamp(d.velocity.x*.24,-travel,travel), leadY=clamp(d.velocity.y*.20,-42,42);
     // Target a visible, reachable point slightly ahead of the player, not a distant random lane.
-    const offset=Phaser.Math.Between(-spread,spread);
+    const offset=seed[0]*spread;
     const targetX=clamp(d.sprite.x+leadX+offset,Math.min(l+16,r),Math.max(r-16,l));
-    const targetY=clamp(d.groundY+leadY+Phaser.Math.Between(-38,38),GAME.world.floorMinY+12,GAME.world.floorMaxY-32);
-    const y=clamp(targetY+Phaser.Math.Between(-45,45),GAME.world.floorMinY+10,GAME.world.floorMaxY-30);
+    const targetY=clamp(d.groundY+leadY+seed[1]*38,GAME.world.floorMinY+12,GAME.world.floorMaxY-32);
+    const y=clamp(targetY+seed[2]*45,GAME.world.floorMinY+10,GAME.world.floorMaxY-30);
     const vz=easy?560:Math.min(700,600+level*14),t=2*vz/GAME.ball.gravity;
     return {side,x,y,vx:(targetX-x)/t,vy:-vz,groundVy:(targetY-y)/t,landingX:targetX,landingY:targetY};
   }
