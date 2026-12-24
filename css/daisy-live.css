@@ -20,3 +20,11 @@
 .live-location button[hidden]{display:none}.live-location small{font-size:10px;color:#b2c4b0}
 @media(max-width:360px){.live-brand{font-size:7px;padding:0 4px}.live-item{gap:4px;padding:0 4px}.live-item .live-category{font-size:7px;padding:2px 3px}}
 @media(prefers-reduced-motion:reduce){.live-message.overflowing{animation:none}.live-message-window{overflow-x:auto;contain:none;scrollbar-width:none}.live-message-window::-webkit-scrollbar{display:none}}
+
+/* Native scrolling only, no transformed text layers. Force independent grid columns on Safari. */
+.live-item{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:6px;align-items:center}
+.live-item .live-category{position:relative;z-index:2;background:#101e17}
+.live-message-window{width:100%;min-width:0;max-width:100%;overflow:hidden;contain:paint;isolation:isolate;clip-path:inset(0);-webkit-clip-path:inset(0);transform:none;scroll-behavior:auto;scrollbar-width:none}
+.live-message-window::-webkit-scrollbar{display:none}.live-message{width:max-content;max-width:none;animation:none!important;transform:none!important;will-change:auto}
+.weather-permission{z-index:81}.weather-permission .calibration-card h2{font-size:30px}.weather-permission .calibration-card .primary-action{width:100%}
+@media(prefers-reduced-motion:reduce){.live-message-window{overflow-x:auto;contain:paint}}

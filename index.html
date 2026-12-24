@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="./css/dev-arcade.css?v=1">
     <link rel="stylesheet" href="./css/portrait.css?v=3">
     <link rel="stylesheet" href="./css/arcade-controls.css?v=5">
-  <link rel="stylesheet" href="./css/daisy-live.css?v=5"></head>
+  <link rel="stylesheet" href="./css/daisy-live.css?v=6"></head>
   <body>
     <main id="app-shell">
       <div id="game"></div>
@@ -55,6 +55,15 @@
         </div>
       </section>
 
+      <section id="weather-permission" class="weather-permission tilt-setup" hidden role="dialog" aria-modal="true" aria-labelledby="weather-prompt-title">
+ <div class="calibration-card">
+  <p class="eyebrow">DAISY LIVE / LOCAL WEATHER</p>
+  <h2 id="weather-prompt-title">What's the weather near you?</h2>
+  <p>Share your approximate location for local temperature and forecasts. Otherwise we'll show Daisy's backyard weather.</p>
+  <button id="weather-allow" class="primary-action" type="button">Enable local weather</button>
+  <button id="weather-skip" class="calibration-secondary" type="button">Keep backyard weather</button>
+ </div>
+</section>
       <section id="tilt-setup" class="tilt-setup" hidden aria-label="Tilt calibration">
         <div class="calibration-card">
           <div class="calibration-illustration"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2" transform="rotate(-25 12 12)"/><path d="M3 8a10 10 0 0 1 4-5M3 8l-1-4m1 4 4-1M21 16a10 10 0 0 1-4 5m4-5 1 4m-1-4-4 1"/></svg></div>
@@ -127,5 +136,5 @@
 
     <script src="./js/vendor/phaser.min.js"></script>
     <script type="module" src="./js/main.js?v=dev5"></script>
-  <script type="module" src="./js/systems/LiveTicker.js?v=5"></script></body>
+  <script type="module" src="./js/systems/LiveTicker.js?v=6"></script></body>
 </html>
