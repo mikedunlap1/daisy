@@ -1,55 +1,19 @@
 import { GAME } from "../config/game.js";
-
 export class ThrowSystem {
-  constructor(scene, ballSystem) {
-    this.scene = scene;
-    this.ballSystem = ballSystem;
-    this.nextThrowAt = 0;
-    this.chuckit = scene.add.image(-80, GAME.world.groundY - 180, "chuckit").setDepth(50).setScale(0.74).setAlpha(0);
-  }
-
-  reset(now) {
-    this.nextThrowAt = now + GAME.throws.firstDelay;
-  }
-
-  update(now, activeCount, level) {
-    if (now < this.nextThrowAt || activeCount >= GAME.throws.maxActiveBalls) return;
-    this.throwBall(level);
-    this.nextThrowAt = now + GAME.throws.waveDelay / Math.min(1.45, 1 + level * 0.045);
-  }
-
-  throwBall(level) {
-    const side = Math.random() > 0.5 ? "left" : "right";
-    const view = this.scene.cameras.main.worldView;
-    const x = side === "left" ? view.left + 44 : view.right - 44;
-    const daisy = this.scene.daisy?.sprite;
-    const y = Phaser.Math.Clamp((daisy?.y ?? GAME.world.groundY + 70) + Phaser.Math.Between(-90, 80), GAME.world.floorMinY, GAME.world.floorMaxY - 35);
-    const speedGrow = Math.min(1.45, Math.pow(GAME.levels.launchSpeedGrowth, level - 1));
-    const targetX = Phaser.Math.Clamp((daisy?.x ?? view.centerX) + Phaser.Math.Between(-140, 180), view.left + 90, view.right - 90);
-    const travelSeconds = Phaser.Math.Clamp(Math.abs(targetX - x) / Phaser.Math.Between(360, 520), 0.9, 1.8);
-    const vx = ((targetX - x) / travelSeconds) * speedGrow;
-    const vy = Phaser.Math.Between(GAME.ball.minLaunchVelocityY, GAME.ball.maxLaunchVelocityY);
-
-    this.showChuckit(side, y);
-    const ball = this.ballSystem.launch({ x, y, vx, vy, level });
-    ball.setAlpha(0);
-    this.scene.tweens.add({ targets: ball, alpha: 1, duration: 120, ease: "Linear" });
-  }
-
-  showChuckit(side, y) {
-    const camera = this.scene.cameras.main;
-    const view = camera.worldView;
-    this.chuckit.setAlpha(1);
-    this.chuckit.setFlipX(side === "right");
-    this.chuckit.x = side === "left" ? view.left + 34 : view.right - 34;
-    this.chuckit.y = y - 130;
-    this.chuckit.rotation = side === "left" ? -0.9 : 0.9;
-    this.scene.tweens.add({
-      targets: this.chuckit,
-      rotation: side === "left" ? 0.35 : -0.35,
-      alpha: 0,
-      duration: GAME.throws.chuckitVisibleMs,
-      ease: "Cubic.easeOut"
-    });
+  constructor(scene,ballSystem){this.scene=scene;this.ballSystem=ballSystem;this.nextThrowAt=0;this.chuckit=scene.add.image(-80,0,"chuckit").setDepth(2000).setScale(.55).setAlpha(0);}
+  reset(now){this.nextThrowAt=now+900;}
+  update(now,activeCount,level){if(now<this.nextThrowAt||activeCount>=Math.min(3,1+Math.floor(level/2)))return;this.throwBall(level);this.nextThrowAt=now+Math.max(950,2100-level*140);}
+  throwBall(level){
+    const cam=this.scene.cameras.main, view=cam.worldView, d=this.scene.daisy;
+    const left=Math.max(25,view.left+38), right=Math.min(GAME.world.width-25,view.right-38);
+    const side=d.sprite.x<(left+right)/2?"right":"left", x=side==="left"?left:right;
+    const y=Phaser.Math.Clamp(d.groundY+Phaser.Math.Between(-75,75),GAME.world.floorMinY,GAME.world.floorMaxY);
+    const spread=Math.min(200,65+level*25);
+    const targetX=Phaser.Math.Clamp(d.sprite.x+Phaser.Math.Between(-spread,spread),left,right);
+    const targetY=Phaser.Math.Clamp(d.groundY+Phaser.Math.Between(-60,60),GAME.world.floorMinY+8,GAME.world.floorMaxY-8);
+    const vz=Phaser.Math.Between(590,740), t=2*vz/GAME.ball.gravity;
+    this.ballSystem.launch({x,y,vx:(targetX-x)/t,vy:-vz,groundVy:(targetY-y)/t,landingX:targetX,landingY:targetY});
+    this.scene.tweens.killTweensOf(this.chuckit);this.chuckit.setPosition(x,y-110).setFlipX(side==="right").setAlpha(.95).setRotation(side==="left"?-.8:.8);
+    this.scene.tweens.add({targets:this.chuckit,rotation:0,alpha:0,duration:650,ease:"Cubic.easeOut"});
   }
 }

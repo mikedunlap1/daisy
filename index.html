@@ -10,17 +10,21 @@
     <link rel="stylesheet" href="./css/menu.css?v=20260802-4">
     <link rel="stylesheet" href="./css/hud.css?v=20260718-1">
     <link rel="stylesheet" href="./css/game-overlay.css?v=20260802-2">
+    <link rel="stylesheet" href="./css/dev-arcade.css?v=1">
   </head>
   <body>
     <main id="app-shell">
       <div id="game"></div>
+      <section id="boot-screen" class="boot-screen" aria-label="Loading game">
+        <div class="boot-inner"><p class="eyebrow">BACKYARD ARCADE / DEV BUILD</p><h1>DAISY<span> BALL CHASE</span></h1><img src="./assets/daisies/daisy-menu-clean.png" alt=""><div class="boot-track"><div id="boot-fill"></div></div><p id="boot-status" role="status">Getting the tennis balls ready…</p></div>
+      </section>
 
-      <section id="menu-overlay" class="screen-panel is-active" aria-label="Game setup">
+      <section id="menu-overlay" class="screen-panel" aria-label="Game setup">
         <div class="menu-stage">
           <div class="menu-copy">
             <p class="eyebrow">Home Field Edition 171</p>
-            <h1>Daisy Dunlap<br><em>is ready to run</em></h1>
-            <p class="lede"><span>A chaotic tennis ball catching game.</span><span>Best score wins family bragging rights.</span></p>
+            <h1>DAISY<br><em>BALL CHASE</em></h1>
+            <p class="lede"><span>Read the bounce. Time your pounce.</span><span>Chain catches for combos and bonus time.</span></p>
             <p class="mobile-landscape-note">Playing on a phone? Best experienced in landscape.</p>
           </div>
 
@@ -69,9 +73,9 @@
               <span class="report-daisy"></span>
             </div>
             <p class="report-card__label">Field results</p>
-            <div class="score-big"><span id="final-score">0</span><small>catches</small></div>
+            <div class="score-big"><span id="final-score">0</span><small>points</small></div>
             <dl class="report-stats">
-              <div><dt>Best streak</dt><dd id="report-streak">0</dd></div>
+              <div><dt>Catches</dt><dd id="report-catches">0</dd></div><div><dt>Best streak</dt><dd id="report-streak">0</dd></div>
               <div><dt>Location</dt><dd>Mom and Dad's Backyard</dd></div>
             </dl>
             <p id="score-line">Daisy is considering whether this was worth getting up for.</p>
@@ -83,7 +87,7 @@
       <section id="hud" class="hud" aria-label="Game HUD">
         <div class="player-chip"><span>Player</span><strong id="hud-player">Anonymous</strong></div>
         <div><span>Score</span><strong id="hud-score">0</strong></div>
-        <div><span>Streak</span><strong id="hud-streak">0</strong></div>
+        <div><span>Combo</span><strong id="hud-streak">0</strong></div>
         <div><span>Time</span><strong id="hud-time">45</strong></div>
         <div class="stamina-wrap"><span>Stamina</span><meter id="hud-stamina" min="0" max="1" value="1"></meter></div>
       </section>
@@ -100,16 +104,13 @@
       <div id="touch-stick" class="touch-stick" aria-hidden="true">
         <div class="touch-stick__nub"></div>
       </div>
+      <button id="pounce-toggle" class="pounce-toggle" type="button" aria-label="Pounce">POUNCE <small>SPACE</small></button>
+      <div id="control-hint" class="control-hint">WASD / arrows to run · SPACE to pounce</div>
       <button id="pause-toggle" class="pause-toggle" type="button">Pause</button>
       <button id="mute-toggle" class="mute-toggle" type="button" aria-pressed="true">Muted</button>
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
-    <script>
-      if (!window.Phaser) {
-        document.write('<script src="./js/vendor/phaser.min.js"><\/script>');
-      }
-    </script>
-    <script type="module" src="./js/main.js?v=20260802-5"></script>
+    <script src="./js/vendor/phaser.min.js"></script>
+    <script type="module" src="./js/main.js?v=dev1"></script>
   </body>
 </html>

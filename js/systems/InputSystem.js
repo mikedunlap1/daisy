@@ -49,7 +49,7 @@ export class InputSystem {
       const key = this.normalizeKey(event);
       if (this.isMovementKey(key) || key === " ") event.preventDefault();
       this.keyState.add(key);
-      if (key === " ") this.keyboardJumpQueued = true;
+      if (key === " " && !event.repeat) this.keyboardJumpQueued = true;
     };
 
     this.onKeyUp = (event) => {
@@ -65,6 +65,7 @@ export class InputSystem {
       if (pointer.event?.pointerType === "mouse") return;
       if (pointer.y < GAME.controls.ignoreTopPixels) return;
       pointer.event?.preventDefault?.();
+      if (this.pointerId !== null) return;
       this.pointerId = pointer.id;
       this.origin = { x: pointer.x, y: pointer.y };
       this.touchDragged = false;
@@ -95,6 +96,9 @@ export class InputSystem {
       this.resetTouch({ preserveTapTarget: !this.touchDragged });
     };
 
+    this.pounceButton = document.querySelector("#pounce-toggle");
+    this.onPounce = (event) => { event.preventDefault(); event.stopPropagation(); this.touchJumpQueued = true; };
+    this.pounceButton?.addEventListener("pointerdown", this.onPounce);
     scene.input.on("pointerdown", this.onPointerDown);
     scene.input.on("pointermove", this.onPointerMove);
     scene.input.on("pointerup", this.onPointerUp);
@@ -114,6 +118,7 @@ export class InputSystem {
 
   destroy() {
     if (!this.scene) return;
+    this.pounceButton?.removeEventListener("pointerdown", this.onPounce);
     this.scene.input.off("pointerdown", this.onPointerDown);
     this.scene.input.off("pointermove", this.onPointerMove);
     this.scene.input.off("pointerup", this.onPointerUp);
@@ -139,7 +144,7 @@ export class InputSystem {
     if (keyboard.lengthSq() > 0) return keyboard.normalize();
     if (this.tapTarget && this.scene?.daisy?.sprite) {
       const daisy = this.scene.daisy.sprite;
-      const direction = new Phaser.Math.Vector2(this.tapTarget.x - daisy.x, this.tapTarget.y - daisy.y);
+      const direction = new Phaser.Math.Vector2(this.tapTarget.x - daisy.x, this.tapTarget.y - this.scene.daisy.groundY);
       if (direction.length() < 38) {
         this.tapTarget = null;
       } else {

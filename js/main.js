@@ -1,17 +1,17 @@
-import { BootScene } from "./scenes/BootScene.js?v=20260802-5";
-import { MenuScene } from "./scenes/MenuScene.js?v=20260802-2";
-import { PlayScene } from "./scenes/PlayScene.js?v=20260802-4";
-import { ScoreScene } from "./scenes/ScoreScene.js?v=20260802-4";
+import { BootScene } from "./scenes/BootScene.js?v=dev1";
+import { MenuScene } from "./scenes/MenuScene.js?v=dev1";
+import { PlayScene } from "./scenes/PlayScene.js?v=dev1";
+import { ScoreScene } from "./scenes/ScoreScene.js?v=dev1";
 import { GAME } from "./config/game.js";
 
 const config = {
   type: Phaser.AUTO,
   parent: "game",
-  backgroundColor: "#8fcbd7",
+  backgroundColor: "#17251e",
   scale: {
     mode: Phaser.Scale.RESIZE,
-    width: Math.min(window.innerWidth, GAME.viewport.desktopMaxWidth),
-    height: Math.min(window.innerHeight, GAME.viewport.desktopMaxHeight),
+    width: document.querySelector('#game').clientWidth || 960,
+    height: document.querySelector('#game').clientHeight || 540,
     autoCenter: Phaser.Scale.CENTER_BOTH
   },
   physics: {

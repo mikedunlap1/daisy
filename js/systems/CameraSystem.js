@@ -1,36 +1,12 @@
 import { GAME } from "../config/game.js";
-
 export class CameraSystem {
-  constructor(scene, target) {
-    this.scene = scene;
-    this.target = target;
-    scene.cameras.main.setBounds(0, 0, GAME.world.width, GAME.world.height);
-    scene.cameras.main.setZoom(GAME.camera.zoomNormal);
-    this.snapToStartSide();
-  }
-
-  snapToStartSide() {
-    const camera = this.scene.cameras.main;
-    const visibleWidth = camera.width / camera.zoom;
-    const visibleHeight = camera.height / camera.zoom;
-    const scrollX = GAME.camera.startSide === "right" ? Math.max(0, GAME.world.width - visibleWidth) : 0;
-    const scrollY = Phaser.Math.Clamp(
-      this.target.y + GAME.camera.leadY - visibleHeight / 2,
-      0,
-      Math.max(0, GAME.world.height - visibleHeight)
-    );
-    camera.setScroll(scrollX, scrollY);
-  }
-
-  update(delta) {
-    const camera = this.scene.cameras.main;
-    const vx = this.target.body.velocity.x;
-    const lead = Phaser.Math.Clamp(vx / 320, -1, 1) * GAME.camera.leadX;
-    const targetX = this.target.x + lead - camera.width / 2;
-    const targetY = this.target.y + GAME.camera.leadY - camera.height / 2;
-    camera.scrollX = Phaser.Math.Linear(camera.scrollX, targetX, GAME.camera.lerp);
-    camera.scrollY = Phaser.Math.Linear(camera.scrollY, targetY, GAME.camera.lerp);
-    const desiredZoom = this.target.body.speed > GAME.daisy.sprintThreshold ? GAME.camera.zoomFast : GAME.camera.zoomNormal;
-    camera.zoom = Phaser.Math.Linear(camera.zoom, desiredZoom, 0.025);
+  constructor(scene,target){this.scene=scene;this.target=target;const cam=scene.cameras.main;cam.setBounds(0,0,GAME.world.width,GAME.world.height);cam.setZoom(this.getZoom());cam.centerOn(target.sprite.x,target.groundY-120);}
+  getZoom(){const c=this.scene.cameras.main;return Math.max(.58,Math.min(1,c.height/690));}
+  update(delta){
+    const c=this.scene.cameras.main, d=this.target, a=1-Math.exp(-7*Math.min(delta,50)/1000);
+    c.zoom=Phaser.Math.Linear(c.zoom,this.getZoom(),a);
+    const lead=Phaser.Math.Clamp(d.velocity.x/440,-1,1)*115;
+    c.scrollX=Phaser.Math.Linear(c.scrollX,d.sprite.x+lead-c.width/2,a);
+    c.scrollY=Phaser.Math.Linear(c.scrollY,d.groundY-110-c.height/2,a);
   }
 }

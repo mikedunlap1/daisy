@@ -12,6 +12,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
+    this.load.on("progress", (p) => { document.querySelector("#boot-fill").style.width = `${Math.round(p * 90)}%`; });
     this.load.image("backyard-171-wide", "./assets/parks/backyard/171-backyard-wide.png");
     this.load.atlas("daisy", "./assets/daisies/daisy-directional.png", "./assets/daisies/daisy-directional.json");
   }
@@ -20,6 +21,8 @@ export class BootScene extends Phaser.Scene {
     this.createParkTextures();
     this.createPropTextures();
     this.createDaisyAnimations();
+    document.querySelector("#boot-fill").style.width = "100%";
+    document.querySelector("#boot-screen").hidden = true;
     this.scene.start("MenuScene");
   }
 

@@ -1,12 +1,12 @@
 import { DAISIES } from "../config/daisies.js";
 import { PARKS } from "../config/parks.js";
 import { GAME } from "../config/game.js";
-import { InputSystem } from "../systems/InputSystem.js?v=20260802-5";
-import { ParallaxSystem } from "../systems/ParallaxSystem.js?v=20260718-2";
-import { BallPhysicsSystem } from "../systems/BallPhysicsSystem.js?v=20260802-5";
-import { DaisyController } from "../systems/DaisyController.js?v=20260802-3";
-import { ThrowSystem } from "../systems/ThrowSystem.js?v=20260718-4";
-import { CameraSystem } from "../systems/CameraSystem.js?v=20260718-1";
+import { InputSystem } from "../systems/InputSystem.js?v=dev1";
+import { ParallaxSystem } from "../systems/ParallaxSystem.js?v=dev1";
+import { BallPhysicsSystem } from "../systems/BallPhysicsSystem.js?v=dev1";
+import { DaisyController } from "../systems/DaisyController.js?v=dev1";
+import { ThrowSystem } from "../systems/ThrowSystem.js?v=dev1";
+import { CameraSystem } from "../systems/CameraSystem.js?v=dev1";
 import { ScoreSystem } from "../systems/ScoreSystem.js";
 import { submitScore } from "../data/api.js";
 import { audioSystem } from "../systems/AudioSystem.js";
@@ -31,11 +31,12 @@ export class PlayScene extends Phaser.Scene {
     this.daisy = new DaisyController(this, this.variant);
     this.inputSystem = new InputSystem();
     this.inputSystem.attach(this);
-    this.cameraSystem = new CameraSystem(this, this.daisy.sprite);
+    this.cameraSystem = new CameraSystem(this, this.daisy);
     this.throwSystem = new ThrowSystem(this, this.ballSystem);
     this.scoreSystem = new ScoreSystem();
     this.roundMs = GAME.levels.roundSeconds * 1000;
-    this.startedAt = this.time.now;
+    this.bonusMs = 0;
+    this.elapsedMs = 0;
     this.isEnding = false;
     this.throwSystem.reset(this.time.now);
 
@@ -43,6 +44,9 @@ export class PlayScene extends Phaser.Scene {
     document.querySelector("#hud").classList.add("is-active");
     document.querySelector("#hud-player").textContent = this.dataFromMenu.player?.name || "Anonymous";
     this.setupPauseControls();
+    document.querySelector('#pounce-toggle').classList.add('is-active');
+    document.querySelector('#control-hint').classList.add('is-active');
+    this.time.delayedCall(6500, () => document.querySelector('#control-hint').classList.remove('is-active'));
     audioSystem.play("gameplay");
     this.updateHud();
   }
@@ -75,6 +79,9 @@ export class PlayScene extends Phaser.Scene {
     if (this.isPaused || this.isEnding) return;
     this.isPaused = true;
     this.inputSystem.resetTouch();
+    this.inputSystem.keyState.clear();
+    this.pauseStartedAt = performance.now();
+    document.querySelector('#pounce-toggle').classList.remove('is-active');
     this.pauseOverlay.classList.add("is-active");
     this.pauseOverlay.setAttribute("aria-hidden", "false");
     this.pauseButton.classList.remove("is-active");
@@ -89,6 +96,7 @@ export class PlayScene extends Phaser.Scene {
     this.pauseOverlay.setAttribute("aria-hidden", "true");
     this.pauseButton.classList.add("is-active");
     this.scene.resume();
+    document.querySelector('#pounce-toggle').classList.add('is-active');
     audioSystem.setGamePaused(false);
   }
 
@@ -104,6 +112,8 @@ export class PlayScene extends Phaser.Scene {
   }
 
   cleanupPauseControls() {
+    document.querySelector('#pounce-toggle').classList.remove('is-active');
+    document.querySelector('#control-hint').classList.remove('is-active');
     window.removeEventListener("keydown", this.onPauseKey);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     if (this.pauseButton) {
@@ -121,7 +131,8 @@ export class PlayScene extends Phaser.Scene {
 
   update(time, delta) {
     const now = this.time.now;
-    const remaining = Math.max(0, this.roundMs - (now - this.startedAt));
+    this.elapsedMs += Math.min(delta, 100);
+    const remaining = Math.max(0, this.roundMs + this.bonusMs - this.elapsedMs);
     if (remaining <= 0) {
       this.endRound();
       return;
@@ -132,25 +143,31 @@ export class PlayScene extends Phaser.Scene {
     this.ballSystem.update(delta, this.park);
     this.throwSystem.update(now, this.balls.countActive(true), this.scoreSystem.level);
 
-    this.balls.getChildren().forEach((ball) => {
-      if (this.daisy.tryCatch(ball)) this.scoreSystem.catch();
+    [...this.balls.getChildren()].forEach((ball) => {
+      const result = this.daisy.tryCatch(ball);
+      if (!result) return;
+      const points = this.scoreSystem.catch(result);
+      const bonus = result.air ? Math.min(2000, 12000 - this.bonusMs) : 0;
+      this.bonusMs += bonus;
+      this.showCatchFeedback(result.x, result.y, points, result.air, bonus);
+      if (result.air) this.cameras.main.flash(110, 240, 255, 160, false);
     });
 
     this.cameraSystem.update(delta);
     this.parallax.update(this.cameras.main);
-    this.updateHud(remaining);
+    this.updateHud(Math.max(0, this.roundMs + this.bonusMs - this.elapsedMs));
   }
 
   updateHud(remaining = this.roundMs) {
     document.querySelector("#hud-score").textContent = this.scoreSystem.score;
-    document.querySelector("#hud-streak").textContent = this.scoreSystem.streak;
+    document.querySelector("#hud-streak").textContent = `${this.scoreSystem.streak} · ×${this.scoreSystem.multiplier}`;
     document.querySelector("#hud-time").textContent = Math.ceil(remaining / 1000);
     document.querySelector("#hud-stamina").value = this.daisy.stamina;
   }
 
-  showCatchFeedback(x, y) {
+  showCatchFeedback(x, y, points, air, bonus) {
     const ring = this.add.circle(x, y, 18, 0xbde841, 0).setStrokeStyle(5, 0xf8ffe0, 0.95).setDepth(100);
-    const label = this.add.text(x, y - 78, "+1", {
+    const label = this.add.text(x, y - 78, `${air ? "AIR CATCH! " : ""}+${points}${bonus ? " / +2s" : ""}`, {
       fontFamily: "Arial, sans-serif",
       fontSize: "36px",
       fontStyle: "900",
@@ -184,6 +201,8 @@ export class PlayScene extends Phaser.Scene {
       daisyId: this.variant.id,
       parkId: this.park.id,
       score: this.scoreSystem.score,
+      catches: this.scoreSystem.catches,
+      airCatches: this.scoreSystem.airCatches,
       bestStreak: this.scoreSystem.bestStreak,
       endedAt: new Date().toISOString()
     };

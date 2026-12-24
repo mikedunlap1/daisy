@@ -3,8 +3,8 @@ export const GAME = {
     width: 2592,
     height: 864,
     groundY: 610,
-    floorMinY: 590,
-    floorMaxY: 790,
+    floorMinY: 545,
+    floorMaxY: 805,
     startX: 2450,
     startY: 678
   },
@@ -15,8 +15,8 @@ export const GAME = {
     frameGutter: 24
   },
   daisy: {
-    baseSpeed: 385,
-    baseAcceleration: 1320,
+    baseSpeed: 440,
+    baseAcceleration: 2100,
     turnDrag: 0.91,
     idleDrag: 0.9,
     sprintThreshold: 260,
@@ -28,8 +28,8 @@ export const GAME = {
     pounceCatchMaxHeight: 190,
     catchFocusAdjustment: 4,
     staminaDrainMove: 0.045,
-    staminaDrainSprint: 0.085,
-    staminaRecovery: 0.12,
+    staminaDrainSprint: 0.045,
+    staminaRecovery: 0.22,
     lowStaminaSpeed: 0.74,
     tiredStopChancePerSecond: 0.04,
     tiredStopSeconds: 0.8,
@@ -86,7 +86,7 @@ export const GAME = {
   render: {
     daisyWidth: 124,
     daisyHeight: 134,
-    ballSize: 38,
+    ballSize: 30,
     ballMinScale: 0.82,
     ballMaxScale: 1.08,
     ballHeightScale: 1050,

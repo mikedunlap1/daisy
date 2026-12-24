@@ -21,10 +21,12 @@ export class ScoreScene extends Phaser.Scene {
     const reportDate = document.querySelector("#report-date");
     const playAgain = document.querySelector("#play-again");
 
-    finalScore.textContent = this.score.score;
-    scoreLine.textContent = this.getLine(this.score.score, this.score.bestStreak);
+    finalScore.textContent = this.score.score.toLocaleString();
+    const catches = this.score.catches ?? this.score.score;
+    document.querySelector('#report-catches').textContent = catches;
+    scoreLine.textContent = this.getLine(catches, this.score.bestStreak);
     reportPlayer.textContent = "Daisy";
-    reportVerdict.textContent = this.getVerdict(this.score.score);
+    reportVerdict.textContent = this.getVerdict(catches);
     reportStreak.textContent = this.score.bestStreak;
     reportDate.textContent = new Intl.DateTimeFormat("en-US", {
       month: "short",
