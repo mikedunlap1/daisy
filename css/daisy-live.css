@@ -28,3 +28,5 @@
 .live-message-window::-webkit-scrollbar{display:none}.live-message{width:max-content;max-width:none;animation:none!important;transform:none!important;will-change:auto}
 .weather-permission{z-index:81}.weather-permission .calibration-card h2{font-size:30px}.weather-permission .calibration-card .primary-action{width:100%}
 @media(prefers-reduced-motion:reduce){.live-message-window{overflow-x:auto;contain:paint}}
+
+.live-item[data-kind=NEWS] .live-category{color:#f4c6d6}.live-item[data-kind=SCIENCE] .live-category{color:#bcebcf}

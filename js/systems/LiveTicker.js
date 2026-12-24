@@ -14,17 +14,37 @@ function formatSports(d,league,stamp=Date.now()){
  }).sort((a,b)=>Date.parse(b.dateEvent)-Date.parse(a.dateEvent)).slice(0,6).map(e=>({kind:"SPORTS",text:league+" "+e.strAwayTeam+" "+e.intAwayScore+" – "+e.strHomeTeam+" "+e.intHomeScore+" · "+e.dateEvent,url:"https://www.thesportsdb.com/event/"+encodeURIComponent(e.idEvent),source:"TheSportsDB · recent result, not live"}));
 }
 async function sports(){const result=await Promise.allSettled(LEAGUES.map(async ([league,id])=>formatSports(await json("https://www.thesportsdb.com/api/v1/json/123/eventspastleague.php?id="+id),league)));return result.flatMap(r=>r.status==="fulfilled"?r.value:[]);}
-const HN="https://hacker-news.firebaseio.com/v0/";
+// Published-article links indexed by HN Search, rather than open-ended community posts.
+const PUBLISHERS=[
+ ["reuters.com","Reuters","NEWS"],["apnews.com","AP","NEWS"],["bbc.com","BBC","NEWS"],["bbc.co.uk","BBC","NEWS"],
+ ["arstechnica.com","Ars Technica","TECH"],["theverge.com","The Verge","TECH"],["techcrunch.com","TechCrunch","TECH"],
+ ["science.org","Science","SCIENCE"],["nature.com","Nature","SCIENCE"],["nasa.gov","NASA","SCIENCE"]
+];
 function formatHeadlines(rows,stamp=Date.now()){
- return rows.filter(x=>x?.type==="story"&&!x.dead&&!x.deleted&&x.title&&Number.isFinite(x.time)&&stamp-x.time*1000<259200000&&x.time*1000<=stamp).slice(0,30).map(x=>({kind:"TECH",text:trim(x.title),url:"https://news.ycombinator.com/item?id="+x.id,source:"Hacker News"}));
+ const seen=new Set(),out=[];
+ for(const x of rows){
+  if(!x?.url||!x.title||!Number.isFinite(x.created_at_i)||x.created_at_i*1000>stamp||stamp-x.created_at_i*1000>4*86400000)continue;
+  if(/^(ask hn|show hn|tell hn|launch hn|who is hiring|poll):/i.test(x.title))continue;
+  let u;try{u=new URL(x.url)}catch{continue;}
+  if(u.protocol!=="https:")continue;
+  const pub=PUBLISHERS.find(([domain])=>u.hostname===domain||u.hostname.endsWith("."+domain));
+  if(!pub||seen.has(u.origin+u.pathname)||!u.pathname||u.pathname==="/"||/\.(pdf|zip)$/i.test(u.pathname))continue;
+  seen.add(u.origin+u.pathname);
+  out.push({kind:pub[2],text:pub[1]+" · "+trim(x.title),url:u.href,source:pub[1]+" (article link via HN Search; submitted title)"});
+ }
+ return out;
 }
 async function headlines(){
- const lists=await Promise.allSettled(["topstories","newstories","beststories"].map(k=>json(HN+k+".json")));
- const ids=lists.map(r=>r.status==="fulfilled"&&Array.isArray(r.value)?r.value:[]);
- const selected=unique([...shuffled(ids[0].slice(0,80)).slice(0,12),...shuffled(ids[1].slice(0,100)).slice(0,12),...shuffled(ids[2].slice(0,60)).slice(0,8)]);
- // Bounded batches avoid a burst of thirty concurrent mobile requests.
- const stories=[];for(let i=0;i<selected.length;i+=8){const rows=await Promise.allSettled(selected.slice(i,i+8).map(id=>json(HN+"item/"+id+".json")));stories.push(...rows.filter(r=>r.status==="fulfilled").map(r=>r.value));}
- return shuffled(formatHeadlines(stories));
+ const since=Math.floor((Date.now()-4*86400000)/1000);
+ const querySets=[["reuters.com","apnews.com","bbc.com"],["arstechnica.com","theverge.com","techcrunch.com"],["science.org","nature.com","nasa.gov"]];
+ const sources=unique(querySets.flatMap(set=>shuffled(set).slice(0,2)));
+ const get=async(domain)=>{const params=new URLSearchParams({tags:"story",numericFilters:"created_at_i>"+since,hitsPerPage:40});if(domain){params.set("query",domain);params.set("restrictSearchableAttributes","url");}return (await json("https://hn.algolia.com/api/v1/search_by_date?"+params)).hits||[];};
+ const result=await Promise.allSettled([...sources.map(get),get(null)]);
+ const rows=result.flatMap(r=>r.status==="fulfilled"?r.value:[]);
+ const articles=formatHeadlines(rows);
+ const groups=["NEWS","TECH","SCIENCE"].map(k=>shuffled(articles.filter(x=>x.kind===k)));
+ const out=[];for(let i=0;i<Math.max(0,...groups.map(g=>g.length));i++)for(const group of groups)if(group[i])out.push(group[i]);
+ return out.slice(0,30);
 }
 const validCoords=c=>c&&Number.isFinite(c.lat)&&Number.isFinite(c.lon)&&Math.abs(c.lat)<=90&&Math.abs(c.lon)<=180;
 const backyard={lat:40.7,lon:-80.1}; // Approximate Cranberry Township, PA, not player location.
@@ -84,7 +104,7 @@ function render(force=false){
  const first=wx[0];weatherBadge.textContent=first?.badge?(first.location==="Near you"?"":"YARD ")+first.badge:(loading?"WX …":"WX —");weatherBadge.title=first?.text||"Weather";weatherBadge.setAttribute("aria-label",first?.text||"Weather unavailable");
  const keep=items.findIndex(x=>x.kind+x.text===lastKey);if(force||keep<0||!track.firstChild)show(force?0:Math.max(0,keep));else index=keep;
 }
-function paintLocation(){button.textContent=locationPending?"Locating…":coords?"Refresh local weather":"Use my location";button.disabled=locationPending;clear.hidden=!coords;status.textContent=locationPending?"Requesting location…":coords?(loading?"Loading local weather…":wx[0]?.location==="Near you"?"Local weather enabled":"Local forecast unavailable"):"Showing backyard weather";}
+function paintLocation(){button.textContent=locationPending?"Locating…":coords?"Refresh local weather":"Use my location";button.disabled=locationPending;clear.hidden=!coords&&!read("weather-choice");status.textContent=locationPending?"Requesting location…":coords?(loading?"Loading local weather…":wx[0]?.location==="Near you"?"Local weather enabled":"Local forecast unavailable"):"Showing backyard weather";}
 async function refresh(forceWeather=false){
  if(busy)return;busy=true;const c=coords,v=version;
  try{
@@ -96,27 +116,28 @@ async function refresh(forceWeather=false){
    if(v!==version)return;const firstLoad=loading;wx=rows;loading=false;paintLocation();render(firstLoad);
  });
  const sportsTask=cached("sports-v2",sports,300000,3600000).then(rows=>{if(JSON.stringify(rows)!==JSON.stringify(shared)&&rows.some(x=>!shared.some(y=>y.url===x.url&&y.text===x.text)))shared=shuffled(rows);else if(!rows.length)shared=[];render();});
- const newsTask=cached("headlines-v3",headlines,600000,7200000).then(rows=>{if(rows.some(x=>!news.some(y=>y.url===x.url)))news=shuffled(rows);else if(!rows.length)news=[];render();});
+ const newsTask=cached("publisher-headlines-v1",headlines,600000,7200000).then(rows=>{if(rows.some(x=>!news.some(y=>y.url===x.url)))news=shuffled(rows);else if(!rows.length)news=[];render();});
  await Promise.allSettled([weatherTask,sportsTask,newsTask]);
  }finally{busy=false;if(v!==version)refresh(true);}
 }
 function locate(){
  write("weather-choice","local");
  if(locationPending)return;if(!navigator.geolocation){status.textContent="Location unavailable; using backyard weather";return;}
- locationPending=true;paintLocation();navigator.geolocation.getCurrentPosition(p=>{
+ locationPending=true;const requestVersion=version;paintLocation();navigator.geolocation.getCurrentPosition(p=>{
+  if(requestVersion!==version)return;
   const next={lat:Math.round(p.coords.latitude*10)/10,lon:Math.round(p.coords.longitude*10)/10};
   locationPending=false;if(!validCoords(next)){paintLocation();return;}
   coords=next;version++;write("location",coords);wx=[];loading=true;paintLocation();render(true);refresh(true);
- },()=>{locationPending=false;paintLocation();status.textContent=coords?"Location refresh failed; using saved location":"Location not shared; showing backyard weather";},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+ },()=>{if(requestVersion!==version)return;locationPending=false;paintLocation();status.textContent=coords?"Location refresh failed; using saved location":"Location not shared; showing backyard weather";},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
 }
 button?.addEventListener("click",locate);
-clear?.addEventListener("click",()=>{write("weather-choice","backyard");coords=null;version++;write("location",null);wx=[];loading=true;paintLocation();render(true);refresh(true);});
+clear?.addEventListener("click",()=>{write("weather-choice",null);coords=null;version++;locationPending=false;write("location",null);wx=[];loading=true;paintLocation();render(true);offerWeather();refresh(true);});
 paintLocation();render(true);refresh();
 // Ask once on the menu, not mid-round. A decline remains respected.
 const weatherPrompt=document.querySelector("#weather-permission"),menu=document.querySelector("#menu-overlay"),allow=document.querySelector("#weather-allow"),skip=document.querySelector("#weather-skip");
 function dismissWeatherPrompt(){weatherPrompt.hidden=true;}
 allow.addEventListener("click",()=>{dismissWeatherPrompt();locate();});
-skip.addEventListener("click",()=>{write("weather-choice","backyard");dismissWeatherPrompt();});
+skip.addEventListener("click",()=>{write("weather-choice","backyard");dismissWeatherPrompt();paintLocation();});
 function offerWeather(){if(!coords&&!read("weather-choice")&&menu.classList.contains("is-active")&&navigator.geolocation){weatherPrompt.hidden=false;allow.focus({preventScroll:true});}}
 const observer=new MutationObserver(offerWeather);observer.observe(menu,{attributes:true,attributeFilter:["class"]});offerWeather();
 if(!coords&&read("weather-choice")==="local"&&navigator.permissions?.query){navigator.permissions.query({name:"geolocation"}).then(p=>{if(p.state==="granted"&&!coords)locate();}).catch(()=>{});}
